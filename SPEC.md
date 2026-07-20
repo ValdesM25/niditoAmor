@@ -72,6 +72,7 @@ Script `seed/importar-csv.ts` que lee un CSV con las columnas de la hoja "Regist
 2. **Fase 2 — Backend:** CDK con Dynamo + Lambdas + API Gateway (sin auth aún), conectar frontend, cola de sincronización offline.
 3. **Fase 3 — Auth:** Cognito, JWT authorizer, login en frontend, seed de los 2 usuarios.
 4. **Fase 4 — Producción:** dominio en Vercel, GitHub Actions con OIDC, export CSV, script de importación del histórico.
-5. **Fase 5 — Pulido:** pantalla de Ahorro/cajitas, Ajustes, PWA install prompt, íconos.
+5. **Fase 5 — Pulido:** pantalla de Ahorro/cajitas, resto de Ajustes, PWA install prompt, íconos. (La pantalla de Ajustes con ingresos/regla/cajitas/CSV ya se adelantó para poder probar el backend real con datos de verdad.)
+6. **Fase 6 — Súper y servicios (idea futura, sin detallar todavía):** calendario de cuándo pagar cada servicio; lista del súper con "modo comprando" donde se va agregando el precio de cada artículo al momento de comprarlo; estadísticas de cuánto se usa/gasta de cada producto por mes.
 
 Antes de escribir código, muéstrame la estructura del monorepo y el esquema exacto de la tabla Dynamo para validarlos. Si algo de esta spec te parece mala idea técnicamente, dímelo con argumentos antes de implementarlo — prefiero discutirlo a que lo hagas por obedecer.
