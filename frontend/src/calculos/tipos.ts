@@ -12,7 +12,7 @@ export type CategoriaEgreso =
   | "Mudanza"
   | "Otro egreso";
 
-export type CategoriaIngreso = "Sueldo" | "Beca" | "Otro ingreso";
+export type CategoriaIngreso = "Sueldo" | "Venta" | "Otro ingreso";
 
 export type Categoria = CategoriaEgreso | CategoriaIngreso;
 
@@ -30,7 +30,7 @@ export const CATEGORIAS_EGRESO: CategoriaEgreso[] = [
   "Otro egreso",
 ];
 
-export const CATEGORIAS_INGRESO: CategoriaIngreso[] = ["Sueldo", "Beca", "Otro ingreso"];
+export const CATEGORIAS_INGRESO: CategoriaIngreso[] = ["Sueldo", "Venta", "Otro ingreso"];
 
 export const PERSONAS: Persona[] = ["Mau", "Daya", "Ambos"];
 

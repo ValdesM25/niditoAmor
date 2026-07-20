@@ -18,7 +18,7 @@ Somos Mau (ing. en sistemas, experiencia con AWS Lambda y DynamoDB) y Dayana "Da
 ## Modelo de datos (calcado del Excel)
 
 **Categorías de egreso:** Renta, Servicios, Comida, Transporte, Salidas, Personal/Imprevistos, Mudanza, Otro egreso.
-**Categorías de ingreso:** Sueldo, Beca, Otro ingreso.
+**Categorías de ingreso:** Sueldo, Venta, Otro ingreso.
 **Cajitas:** Colchón mudanza, Fondo de emergencia, Muebles/equipo depa.
 
 **Entidades:**
