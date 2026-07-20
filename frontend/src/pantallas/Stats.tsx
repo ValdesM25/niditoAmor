@@ -24,6 +24,15 @@ const SIMBOLO_ESTADO: Record<string, string> = {
   "Sin datos": "—",
 };
 
+const ICONO_KPI: Record<string, string> = {
+  burnRate: "🔥",
+  runway: "🧭",
+  avanceColchon: "📦",
+  tasaAhorro: "💰",
+  rentaSobreIngreso: "🏠",
+  ritmoSemanalColchon: "📅",
+};
+
 function formatoPorcentaje(valor: number): string {
   if (!Number.isFinite(valor)) return "∞";
   return `${Math.round(valor * 100)}%`;
@@ -87,7 +96,8 @@ export function Stats() {
 
   if (!config || !kpis) {
     return (
-      <div className="pantalla pantalla-stats">
+      <div className="pantalla pantalla-stats pantalla-cargando">
+        <div className="girador" aria-hidden="true" />
         <p>Cargando...</p>
       </div>
     );
@@ -97,82 +107,105 @@ export function Stats() {
     <div className="pantalla pantalla-stats">
       <div className="grid-kpis">
         <div className="tarjeta-kpi">
-          <span className="etiqueta-kpi">Burn rate</span>
+          <span className="icono-kpi" aria-hidden="true">
+            {ICONO_KPI.burnRate}
+          </span>
+          <span className="etiqueta-kpi">Gasto mensual (burn rate)</span>
           <span className="valor-kpi">{formatoPesos(kpis.burnRate)}/mes</span>
         </div>
         <div className="tarjeta-kpi">
-          <span className="etiqueta-kpi">Runway</span>
+          <span className="icono-kpi" aria-hidden="true">
+            {ICONO_KPI.runway}
+          </span>
+          <span className="etiqueta-kpi">Runway (meses cubiertos)</span>
           <span className="valor-kpi">
             {Number.isFinite(kpis.runway) ? `${kpis.runway.toFixed(1)} meses` : "∞"}
           </span>
         </div>
         <div className="tarjeta-kpi">
+          <span className="icono-kpi" aria-hidden="true">
+            {ICONO_KPI.avanceColchon}
+          </span>
           <span className="etiqueta-kpi">Avance al colchón</span>
           <span className="valor-kpi">{formatoPorcentaje(kpis.avanceColchon)}</span>
         </div>
         <div className="tarjeta-kpi">
+          <span className="icono-kpi" aria-hidden="true">
+            {ICONO_KPI.tasaAhorro}
+          </span>
           <span className="etiqueta-kpi">Tasa de ahorro</span>
           <span className="valor-kpi">{formatoPorcentaje(kpis.tasaAhorro)}</span>
         </div>
         <div className={`tarjeta-kpi ${kpis.rentaSobreIngreso.alerta ? "alerta" : ""}`}>
+          <span className="icono-kpi" aria-hidden="true">
+            {ICONO_KPI.rentaSobreIngreso}
+          </span>
           <span className="etiqueta-kpi">Renta / ingreso</span>
           <span className="valor-kpi">
             {formatoPorcentaje(kpis.rentaSobreIngreso.proporcion)} {kpis.rentaSobreIngreso.alerta && "⚠"}
           </span>
         </div>
         <div className="tarjeta-kpi">
+          <span className="icono-kpi" aria-hidden="true">
+            {ICONO_KPI.ritmoSemanalColchon}
+          </span>
           <span className="etiqueta-kpi">Ritmo semanal (colchón)</span>
           <span className="valor-kpi">{formatoPesos(Math.max(0, kpis.ritmoSemanalColchon))}/sem</span>
         </div>
       </div>
 
       <div className="selector-mes">
-        <label htmlFor="mes">Mes:</label>
-        <select id="mes" value={mesSeleccionado} onChange={(evento) => setMesSeleccionado(evento.target.value)}>
-          {meses.map((mes) => (
-            <option key={mes} value={mes}>
-              {mesLegible(mes)}
-            </option>
-          ))}
-        </select>
+        <label htmlFor="mes">Mes</label>
+        <div className="envoltura-select">
+          <select id="mes" value={mesSeleccionado} onChange={(evento) => setMesSeleccionado(evento.target.value)}>
+            {meses.map((mes) => (
+              <option key={mes} value={mes}>
+                {mesLegible(mes)}
+              </option>
+            ))}
+          </select>
+        </div>
       </div>
 
-      <h2>Real vs plan</h2>
-      <table className="tabla-real-vs-plan">
-        <thead>
-          <tr>
-            <th>Categoría</th>
-            <th>Real</th>
-            <th>Plan</th>
-            <th></th>
-          </tr>
-        </thead>
-        <tbody>
-          {realVsPlan.map((fila) => (
-            <tr key={fila.categoria}>
-              <td>{fila.categoria}</td>
-              <td>{formatoPesos(fila.real)}</td>
-              <td>{formatoPesos(fila.plan)}</td>
-              <td className={`semaforo semaforo-${fila.estado === "Excedido" ? "malo" : fila.estado === "En plan" ? "bueno" : "neutro"}`}>
-                {SIMBOLO_ESTADO[fila.estado]}
-              </td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
+      <h2 className="seccion-titulo">Real vs plan</h2>
+      <div className="lista-real-vs-plan">
+        {realVsPlan.map((fila) => (
+          <div className="fila-real-plan" key={fila.categoria}>
+            <div className="fila-real-plan-encabezado">
+              <span className="fila-categoria">{fila.categoria}</span>
+              <span
+                className={`semaforo semaforo-${fila.estado === "Excedido" ? "malo" : fila.estado === "En plan" ? "bueno" : "neutro"}`}
+              >
+                {SIMBOLO_ESTADO[fila.estado]} {fila.estado}
+              </span>
+            </div>
+            <div className="fila-real-plan-montos">
+              <span>
+                Real: <strong>{formatoPesos(fila.real)}</strong>
+              </span>
+              <span>
+                Plan: <strong>{formatoPesos(fila.plan)}</strong>
+              </span>
+            </div>
+          </div>
+        ))}
+        {realVsPlan.length === 0 && <p className="sin-datos">Sin datos para este mes.</p>}
+      </div>
 
-      <h2>Gasto del mes por categoría</h2>
+      <h2 className="seccion-titulo">Gasto del mes por categoría</h2>
       <div className="grafica-barras">
         {Object.entries(gastoPorCategoria).map(([categoria, monto]) => (
           <div className="fila-barra" key={categoria}>
-            <span className="etiqueta-barra">{categoria}</span>
+            <div className="fila-barra-encabezado">
+              <span className="etiqueta-barra">{categoria}</span>
+              <span className="valor-barra">{formatoPesos(monto)}</span>
+            </div>
             <div className="pista-barra">
               <div className="barra" style={{ width: `${(monto / maximoGastoCategoria) * 100}%` }} />
             </div>
-            <span className="valor-barra">{formatoPesos(monto)}</span>
           </div>
         ))}
-        {Object.keys(gastoPorCategoria).length === 0 && <p>Sin gastos registrados este mes.</p>}
+        {Object.keys(gastoPorCategoria).length === 0 && <p className="sin-datos">Sin gastos registrados este mes.</p>}
       </div>
     </div>
   );

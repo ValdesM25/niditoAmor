@@ -1,41 +1,66 @@
 :root {
-  --color-primario: #e8546b;
-  --color-primario-oscuro: #c93f55;
-  --color-secundario: #f6a94a;
-  --color-fondo: #fff8f3;
-  --color-superficie: #ffffff;
-  --color-texto: #3a2c2f;
-  --color-texto-suave: #8a7a7d;
-  --color-borde: #f0dfd8;
-  --color-exito: #3a9d5d;
-  --color-exito-bg: #e6f5eb;
-  --color-alerta: #d9534f;
-  --color-alerta-bg: #fbeaea;
-  --color-neutro-bg: #f2eeec;
-  --sombra: 0 6px 20px rgba(58, 44, 47, 0.08);
+  /* Acento único: terracota/rosa apagado — cálido, contenido, "premium" sin ser juguetón */
+  --color-primario: #b5566b;
+  --color-primario-fuerte: #97445a;
+  --color-primario-suave: rgba(181, 86, 107, 0.12);
+  --color-primario-suave-fuerte: rgba(181, 86, 107, 0.22);
 
-  font: 16px/1.45 system-ui, "Segoe UI", Roboto, sans-serif;
+  --color-fondo: #faf6f4;
+  --color-superficie: #ffffff;
+  --color-texto: #2a2426;
+  --color-texto-suave: #8b8185;
+  --color-borde: #ece3e0;
+
+  /* Semánticos: SOLO para semáforos real-vs-plan y alertas de KPI */
+  --color-exito: #3e9b62;
+  --color-exito-bg: #e8f5ec;
+  --color-alerta: #d64545;
+  --color-alerta-bg: #fbeaea;
+
+  --color-neutro-bg: #f1ecea;
+
+  --sombra-sm: 0 1px 2px rgba(42, 36, 38, 0.05), 0 1px 1px rgba(42, 36, 38, 0.04);
+  --sombra: 0 10px 28px rgba(42, 36, 38, 0.09);
+  --sombra-flotante: 0 4px 16px rgba(42, 36, 38, 0.12);
+
+  --radio-sm: 12px;
+  --radio-md: 16px;
+  --radio-lg: 20px;
+  --radio-pill: 999px;
+
+  font: 16px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, system-ui, sans-serif;
+  font-weight: 400;
   color-scheme: light dark;
   color: var(--color-texto);
   background: var(--color-fondo);
   -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  text-rendering: optimizeLegibility;
 }
 
 @media (prefers-color-scheme: dark) {
   :root {
-    --color-primario: #ff6b81;
-    --color-primario-oscuro: #ff8595;
-    --color-secundario: #f6a94a;
-    --color-fondo: #1c1417;
-    --color-superficie: #2a1f22;
-    --color-texto: #f5e9ea;
-    --color-texto-suave: #b8a5a8;
-    --color-borde: #3d2e31;
+    --color-primario: #e2909d;
+    --color-primario-fuerte: #eda9b3;
+    --color-primario-suave: rgba(226, 144, 157, 0.16);
+    --color-primario-suave-fuerte: rgba(226, 144, 157, 0.26);
+
+    --color-fondo: #181516;
+    --color-superficie: #221d1f;
+    --color-texto: #f3ecea;
+    --color-texto-suave: #a89ea1;
+    --color-borde: #362f31;
+
     --color-exito: #6fd394;
     --color-exito-bg: #1e2f24;
     --color-alerta: #ff8a85;
     --color-alerta-bg: #3a2222;
-    --color-neutro-bg: #2f2528;
+
+    --color-neutro-bg: #2b2527;
+
+    --sombra-sm: 0 1px 2px rgba(0, 0, 0, 0.3);
+    --sombra: 0 10px 28px rgba(0, 0, 0, 0.4);
+    --sombra-flotante: 0 4px 18px rgba(0, 0, 0, 0.45);
   }
 }
 
@@ -51,6 +76,8 @@ h1,
 h2 {
   color: var(--color-texto);
   margin: 0 0 12px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
 }
 
 p {
@@ -60,9 +87,21 @@ p {
 button {
   font: inherit;
   cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+input,
+select {
+  font: inherit;
 }
 
 table {
   border-collapse: collapse;
   width: 100%;
+}
+
+/* Cifras monetarias: alineación tabular para que se vean "ejecutivas" y no bailen */
+.cifra {
+  font-variant-numeric: tabular-nums;
+  font-feature-settings: "tnum" 1;
 }

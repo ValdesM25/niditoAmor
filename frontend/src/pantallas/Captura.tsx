@@ -48,6 +48,12 @@ export function Captura() {
   const montoEnCentavos = pesosACentavos(monto);
   const montoValido = montoEnCentavos > 0;
 
+  const excedido = presupuestoCategoria !== null && gastoCategoriaMes > presupuestoCategoria;
+  const progresoPresupuesto =
+    presupuestoCategoria !== null && presupuestoCategoria > 0
+      ? Math.min(1, gastoCategoriaMes / presupuestoCategoria)
+      : 0;
+
   async function guardar() {
     if (!montoValido) return;
 
@@ -94,6 +100,7 @@ export function Captura() {
         </button>
       </div>
 
+      <span className="etiqueta">Categoría</span>
       <div className="grid-categorias">
         {categorias.map((cat) => (
           <button
@@ -108,10 +115,19 @@ export function Captura() {
       </div>
 
       {presupuestoCategoria !== null && (
-        <p className="contexto-presupuesto">
-          {categoria} este mes: <strong>{formatoPesos(gastoCategoriaMes)}</strong> de{" "}
-          {formatoPesos(presupuestoCategoria)} presupuestados
-        </p>
+        <div className={excedido ? "contexto-presupuesto excedido" : "contexto-presupuesto"}>
+          <p>
+            {categoria} este mes:{" "}
+            <strong className={excedido ? "monto-excedido" : undefined}>{formatoPesos(gastoCategoriaMes)}</strong> de{" "}
+            {formatoPesos(presupuestoCategoria)} presupuestados
+          </p>
+          <div className="pista-presupuesto">
+            <div
+              className={excedido ? "relleno excedido" : "relleno"}
+              style={{ width: `${progresoPresupuesto * 100}%` }}
+            />
+          </div>
+        </div>
       )}
 
       <input

@@ -17,6 +17,7 @@ function App() {
   if (!listo) {
     return (
       <div className="app-cargando">
+        <div className="girador" aria-hidden="true" />
         <p>Cargando Nidito de Amor...</p>
       </div>
     );
@@ -36,14 +37,20 @@ function App() {
           className={pantalla === "captura" ? "boton-nav activo" : "boton-nav"}
           onClick={() => setPantalla("captura")}
         >
-          Captura
+          <span className="icono-nav" aria-hidden="true">
+            ✏️
+          </span>
+          Registrar
         </button>
         <button
           type="button"
           className={pantalla === "stats" ? "boton-nav activo" : "boton-nav"}
           onClick={() => setPantalla("stats")}
         >
-          Stats
+          <span className="icono-nav" aria-hidden="true">
+            📊
+          </span>
+          Resumen
         </button>
       </nav>
     </div>
