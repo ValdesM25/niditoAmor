@@ -124,12 +124,16 @@ export interface AportePersona {
   real: number;
 }
 
-// "Ambos" se reparte 50/50 entre Mau y Daya para saber cuánto puso cada quien realmente.
-// El spec no define esta regla explícitamente; es la interpretación más simple y se puede
-// ajustar aquí sin tocar el resto del módulo si no es la que quieren.
-function montoAtribuidoAPersona(mov: Movimiento, persona: "Mau" | "Daya"): number {
+// "Ambos" se reparte según el mismo % de reparto proporcional (ingreso de cada
+// quien / ingreso total), igual que el resto del presupuesto — no 50/50.
+function montoAtribuidoAPersona(
+  mov: Movimiento,
+  persona: "Mau" | "Daya",
+  pctMau: number,
+  pctDaya: number,
+): number {
   if (mov.quien === persona) return mov.monto;
-  if (mov.quien === "Ambos") return mov.monto / 2;
+  if (mov.quien === "Ambos") return mov.monto * (persona === "Mau" ? pctMau : pctDaya);
   return 0;
 }
 
@@ -142,8 +146,8 @@ export function calcularAportePorPersona(
   const egresosDelMes = movimientos.filter((mov) => mov.tipo === "Egreso" && obtenerMesISO(mov.fecha) === mes);
   const totalEgresos = egresosDelMes.reduce((acc, mov) => acc + mov.monto, 0);
 
-  const realMau = egresosDelMes.reduce((acc, mov) => acc + montoAtribuidoAPersona(mov, "Mau"), 0);
-  const realDaya = egresosDelMes.reduce((acc, mov) => acc + montoAtribuidoAPersona(mov, "Daya"), 0);
+  const realMau = egresosDelMes.reduce((acc, mov) => acc + montoAtribuidoAPersona(mov, "Mau", pctMau, pctDaya), 0);
+  const realDaya = egresosDelMes.reduce((acc, mov) => acc + montoAtribuidoAPersona(mov, "Daya", pctMau, pctDaya), 0);
 
   return {
     mau: { esperado: totalEgresos * pctMau, real: realMau },

@@ -202,8 +202,9 @@ describe("calcularAportePorPersona", () => {
     // total egresos del mes: 8000; reparto 63.16%/36.84%
     expect(mau.esperado).toBeCloseTo(8000 * 0.6316, 0);
     expect(daya.esperado).toBeCloseTo(8000 * 0.3684, 0);
-    // "Ambos" se divide 50/50: Mau puso 5000 + 500, Daya puso 2000 + 500
-    expect(mau.real).toBe(5500);
-    expect(daya.real).toBe(2500);
+    // "Ambos" (1000) se reparte según el mismo % proporcional, no 50/50:
+    // Mau puso 5000 + 1000*0.6316, Daya puso 2000 + 1000*0.3684
+    expect(mau.real).toBeCloseTo(5631.58, 1);
+    expect(daya.real).toBeCloseTo(2368.42, 1);
   });
 });
