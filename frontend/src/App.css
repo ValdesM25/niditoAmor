@@ -739,3 +739,78 @@
   color: var(--color-texto-suave);
   margin-top: 12px;
 }
+
+/* ---- Pantalla Ahorro ---- */
+
+.lista-cajitas {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.tarjeta-cajita {
+  background: var(--color-superficie);
+  border-radius: var(--radio-lg);
+  padding: 16px;
+  box-shadow: var(--sombra-sm);
+}
+
+.tarjeta-cajita-encabezado {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  margin-bottom: 8px;
+}
+
+.tarjeta-cajita-nombre {
+  font-weight: 700;
+  font-size: 15px;
+}
+
+.tarjeta-cajita-porcentaje {
+  font-weight: 700;
+  color: var(--color-primario);
+  font-variant-numeric: tabular-nums;
+}
+
+.tarjeta-cajita-montos {
+  display: flex;
+  justify-content: space-between;
+  font-size: 13px;
+  color: var(--color-texto-suave);
+  margin-top: 8px;
+}
+
+.tarjeta-cajita-montos strong {
+  color: var(--color-texto);
+}
+
+.tarjeta-cajita .boton-secundario {
+  margin-top: 12px;
+  padding: 12px;
+  min-height: 44px;
+  font-size: 14px;
+}
+
+.formulario-congelar {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 12px;
+  padding-top: 12px;
+  border-top: 1px solid var(--color-borde);
+}
+
+.formulario-congelar .entrada-nota {
+  margin-bottom: 0;
+}
+
+.formulario-congelar .grid-quien {
+  margin-bottom: 0;
+}
+
+.formulario-congelar .boton-guardar {
+  min-height: 44px;
+  padding: 12px;
+  font-size: 14px;
+}
