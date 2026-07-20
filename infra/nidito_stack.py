@@ -6,6 +6,7 @@ from aws_cdk import aws_apigatewayv2_authorizers as authorizers
 from aws_cdk import aws_apigatewayv2_integrations as integrations
 from aws_cdk import aws_cognito as cognito
 from aws_cdk import aws_dynamodb as dynamodb
+from aws_cdk import aws_iam as iam
 from aws_cdk import aws_lambda as _lambda
 from constructs import Construct
 
@@ -14,6 +15,12 @@ DIRECTORIO_BACKEND = DIRECTORIO_INFRA.parent / "backend" / "src"
 
 # Dominios permitidos por CORS: producción (Vercel) + servidor local de desarrollo.
 ORIGENES_PERMITIDOS = ["https://nidito.mauvaldes.dev", "http://localhost:5173"]
+
+# Repo de GitHub autorizado a deployar vía OIDC — solo desde la rama main.
+REPO_GITHUB = "ValdesM25/niditoAmor"
+
+# Qualifier por defecto que usa `cdk bootstrap` para nombrar sus roles.
+CDK_QUALIFIER = "hnb659fds"
 
 
 class NiditoStack(Stack):
@@ -106,3 +113,44 @@ class NiditoStack(Stack):
         CfnOutput(self, "UserPoolId", value=user_pool.user_pool_id)
         CfnOutput(self, "UserPoolClientId", value=user_pool_client.user_pool_client_id)
         CfnOutput(self, "TablaNombre", value=tabla.table_name)
+
+        # ---------- OIDC para GitHub Actions: deploy sin access keys guardadas ----------
+        # Un solo provider de GitHub por cuenta de AWS. Si `cdk deploy` falla
+        # aquí porque ya existe uno (creado por otro stack/proyecto), avísame
+        # y lo importamos por ARN en vez de crearlo de nuevo.
+        proveedor_github = iam.OpenIdConnectProvider(
+            self,
+            "ProveedorGitHubActions",
+            url="https://token.actions.githubusercontent.com",
+            client_ids=["sts.amazonaws.com"],
+        )
+
+        rol_github_actions = iam.Role(
+            self,
+            "RolDeployGitHubActions",
+            role_name="nidito-amor-github-actions-deploy",
+            assumed_by=iam.WebIdentityPrincipal(
+                proveedor_github.open_id_connect_provider_arn,
+                conditions={
+                    "StringEquals": {"token.actions.githubusercontent.com:aud": "sts.amazonaws.com"},
+                    "StringLike": {"token.actions.githubusercontent.com:sub": f"repo:{REPO_GITHUB}:ref:refs/heads/main"},
+                },
+            ),
+            description="Asumido por GitHub Actions (rama main) para correr `cdk deploy` del backend.",
+        )
+
+        # Los roles que crea `cdk bootstrap` son los que de verdad hacen el
+        # deploy (CloudFormation, S3 de assets, etc). GitHub Actions solo
+        # necesita permiso para asumirlos, no permisos directos sobre los
+        # recursos — así el rol de GitHub queda mínimo.
+        roles_bootstrap_cdk = [
+            f"arn:aws:iam::{self.account}:role/cdk-{CDK_QUALIFIER}-deploy-role-{self.account}-{self.region}",
+            f"arn:aws:iam::{self.account}:role/cdk-{CDK_QUALIFIER}-file-publishing-role-{self.account}-{self.region}",
+            f"arn:aws:iam::{self.account}:role/cdk-{CDK_QUALIFIER}-image-publishing-role-{self.account}-{self.region}",
+            f"arn:aws:iam::{self.account}:role/cdk-{CDK_QUALIFIER}-lookup-role-{self.account}-{self.region}",
+        ]
+        rol_github_actions.add_to_policy(
+            iam.PolicyStatement(actions=["sts:AssumeRole"], resources=roles_bootstrap_cdk)
+        )
+
+        CfnOutput(self, "RolGitHubActionsArn", value=rol_github_actions.role_arn)
