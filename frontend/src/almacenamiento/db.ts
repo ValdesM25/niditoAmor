@@ -1,7 +1,7 @@
 import type { Cajita, Config, Congelado, Movimiento } from "../calculos/tipos";
 
 const NOMBRE_DB = "nidito-amor";
-const VERSION_DB = 1;
+const VERSION_DB = 2;
 
 function abrirDB(): Promise<IDBDatabase> {
   return new Promise((resolve, reject) => {
@@ -16,6 +16,9 @@ function abrirDB(): Promise<IDBDatabase> {
       }
       if (!db.objectStoreNames.contains("config")) {
         db.createObjectStore("config", { keyPath: "clave" });
+      }
+      if (!db.objectStoreNames.contains("cola_sync")) {
+        db.createObjectStore("cola_sync", { keyPath: "id" });
       }
     };
     solicitud.onsuccess = () => resolve(solicitud.result);
@@ -92,4 +95,30 @@ export async function obtenerConfig(): Promise<Config> {
 
 export async function guardarConfig(config: Config): Promise<void> {
   await conTransaccion("config", "readwrite", (store) => store.put({ clave: CLAVE_CONFIG, valor: config }));
+}
+
+// ---- Cola de sincronización offline ----
+// Cuando se crea un movimiento o congelado sin red (o antes de que la
+// sincronización alcance a correr), queda encolado aquí hasta que se pueda
+// subir al backend. Guardar localmente en IndexedDB ya funciona sin red;
+// esta cola es solo lo que falta por empujar hacia arriba.
+
+export type EntidadPendiente = "movimiento" | "congelado";
+
+export interface ItemPendiente {
+  id: string;
+  entidad: EntidadPendiente;
+  payload: Movimiento | Congelado;
+}
+
+export async function encolarSync(item: ItemPendiente): Promise<void> {
+  await conTransaccion("cola_sync", "readwrite", (store) => store.put(item));
+}
+
+export async function listarColaSync(): Promise<ItemPendiente[]> {
+  return conTransaccion<ItemPendiente[]>("cola_sync", "readonly", (store) => store.getAll());
+}
+
+export async function quitarDeColaSync(id: string): Promise<void> {
+  await conTransaccion("cola_sync", "readwrite", (store) => store.delete(id));
 }

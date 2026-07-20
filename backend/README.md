@@ -1,5 +1,31 @@
 # Backend
 
-Lambdas Python 3.12 detrás de API Gateway HTTP API.
+Un solo Lambda (Python 3.12) con un router interno detrás de API Gateway
+HTTP API. Sin dependencias externas — solo usa `boto3`, que ya viene
+incluido en el runtime de Lambda, así que el deploy es simplemente
+empaquetar `src/` tal cual (sin Docker ni `pip install` en el asset).
 
-Se construye en **Fase 2** del plan de ataque (ver `SPEC.md`). Por ahora es un placeholder.
+## Estructura
+
+- `src/calculos.py` — mismas fórmulas que `frontend/src/calculos/calculos.ts`, portadas a Python. Usadas por `GET /resumen`.
+- `src/almacenamiento.py` — acceso a la tabla DynamoDB single-table (ver `infra/README.md` para los access patterns).
+- `src/handler.py` — el Lambda: recibe el evento de API Gateway, rutea por `routeKey`, valida el body, y responde.
+
+## Cómo correr los tests local
+
+```bash
+cd backend
+python3 -m venv .venv
+.venv/bin/pip install pytest "moto[dynamodb]" boto3
+.venv/bin/python -m pytest tests/ -v
+```
+
+`test_calculos.py` prueba las fórmulas puras (sin AWS). `test_handler.py`
+prueba el Lambda completo contra una tabla DynamoDB mockeada con `moto` —
+no toca AWS real ni necesita credenciales.
+
+## Identidad del usuario
+
+El Lambda no confía en lo que el cliente diga sobre quién hizo la
+petición: el campo `creadoPor` de cada movimiento sale de los claims del
+JWT que valida el authorizer de API Gateway (`requestContext.authorizer.jwt.claims.username`), no del body que manda el frontend.

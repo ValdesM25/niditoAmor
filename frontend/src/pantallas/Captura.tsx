@@ -2,16 +2,20 @@ import { useEffect, useMemo, useState } from "react";
 import { calcularPresupuestoCategoria, sumarEgresosPorCategoria } from "../calculos/calculos";
 import { CATEGORIAS_EGRESO, CATEGORIAS_INGRESO, PERSONAS } from "../calculos/tipos";
 import type { Categoria, Config, Movimiento, Persona, TipoMovimiento } from "../calculos/tipos";
-import { guardarMovimiento, obtenerConfig, obtenerMovimientos } from "../almacenamiento/db";
+import { encolarSync, guardarMovimiento, obtenerConfig, obtenerMovimientos } from "../almacenamiento/db";
+import { usuarioActual } from "../auth/sesion";
+import { sincronizar } from "../sincronizacion/sync";
 import { formatoPesos, mesActualISO, pesosACentavos } from "../utilidades/formato";
 
-// TODO Fase 3: vendrá del login de Cognito en vez de estar fijo.
-const USUARIO_ACTUAL: Persona = "Mau";
+function personaLogueada(): Persona {
+  const usuario = usuarioActual();
+  return usuario === "Daya" ? "Daya" : "Mau";
+}
 
 export function Captura() {
   const [tipo, setTipo] = useState<TipoMovimiento>("Egreso");
   const [categoria, setCategoria] = useState<Categoria>("Comida");
-  const [quien, setQuien] = useState<Persona>(USUARIO_ACTUAL);
+  const [quien, setQuien] = useState<Persona>(() => personaLogueada());
   const [monto, setMonto] = useState("");
   const [nota, setNota] = useState("");
   const [config, setConfig] = useState<Config | null>(null);
@@ -65,20 +69,23 @@ export function Captura() {
       quien,
       monto: montoEnCentavos,
       nota: nota.trim() || undefined,
-      creadoPor: USUARIO_ACTUAL,
+      creadoPor: personaLogueada(),
       creadoEn: new Date().toISOString(),
     };
 
     // Optimistic UI: confirmamos al toque y limpiamos el formulario sin esperar
-    // a que termine de escribirse. IndexedDB es local, así que esto ya funciona
-    // igual con o sin red — la cola de sincronización con el backend es Fase 2.
+    // a que termine de escribirse ni de subir al backend. IndexedDB es local,
+    // así que esto funciona igual con o sin red — lo que falte por subir queda
+    // en la cola y se sincroniza solo quien recupere la conexión.
     setMostrarConfirmacion(true);
     setMonto("");
     setNota("");
     setTimeout(() => setMostrarConfirmacion(false), 1400);
 
     await guardarMovimiento(movimiento);
+    await encolarSync({ id: movimiento.id, entidad: "movimiento", payload: movimiento });
     setVersionDatos((v) => v + 1);
+    void sincronizar();
   }
 
   return (

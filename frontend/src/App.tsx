@@ -1,32 +1,40 @@
 import { useEffect, useState } from "react";
 import "./App.css";
-import { inicializarDatosMock } from "./almacenamiento/semilla";
+import { cerrarSesion, haySesion } from "./auth/sesion";
 import { Captura } from "./pantallas/Captura";
+import { Login } from "./pantallas/Login";
 import { Stats } from "./pantallas/Stats";
+import { sincronizar } from "./sincronizacion/sync";
 
 type Pantalla = "captura" | "stats";
 
 function App() {
   const [pantalla, setPantalla] = useState<Pantalla>("captura");
-  const [listo, setListo] = useState(false);
+  const [autenticado, setAutenticado] = useState(() => haySesion());
 
   useEffect(() => {
-    inicializarDatosMock().then(() => setListo(true));
-  }, []);
+    if (!autenticado) return;
+    void sincronizar();
+    window.addEventListener("online", sincronizar);
+    return () => window.removeEventListener("online", sincronizar);
+  }, [autenticado]);
 
-  if (!listo) {
-    return (
-      <div className="app-cargando">
-        <div className="girador" aria-hidden="true" />
-        <p>Cargando Nidito de Amor...</p>
-      </div>
-    );
+  if (!autenticado) {
+    return <Login alIniciarSesion={() => setAutenticado(true)} />;
+  }
+
+  function salir() {
+    cerrarSesion();
+    setAutenticado(false);
   }
 
   return (
     <div className="app">
       <header className="encabezado-app">
         <h1>Nidito de Amor</h1>
+        <button type="button" className="boton-salir" onClick={salir}>
+          Salir
+        </button>
       </header>
 
       <main className="contenido-app">{pantalla === "captura" ? <Captura /> : <Stats />}</main>
