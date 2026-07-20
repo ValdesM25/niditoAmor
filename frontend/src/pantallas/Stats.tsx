@@ -1,7 +1,9 @@
 import { useEffect, useMemo, useState } from "react";
 import {
   calcularAvanceCajita,
+  calcularBalance,
   calcularBurnRate,
+  calcularCumplimientoPresupuesto,
   calcularRealVsPlan,
   calcularRentaSobreIngreso,
   calcularRitmoSemanalCajita,
@@ -31,6 +33,8 @@ const ICONO_KPI: Record<string, string> = {
   tasaAhorro: "💰",
   rentaSobreIngreso: "🏠",
   ritmoSemanalColchon: "📅",
+  balance: "⚖️",
+  cumplimientoPresupuesto: "🎯",
 };
 
 function formatoPorcentaje(valor: number): string {
@@ -79,8 +83,10 @@ export function Stats() {
       tasaAhorro: calcularTasaAhorro(totalCongelado, totalIngresos),
       rentaSobreIngreso: calcularRentaSobreIngreso(gastoRenta, totalIngresos),
       ritmoSemanalColchon: calcularRitmoSemanalCajita(metaColchon, ahorradoColchon, config.semanasParaMudanza),
+      balance: calcularBalance(movimientos),
+      cumplimientoPresupuesto: calcularCumplimientoPresupuesto(movimientos, config, mesSeleccionado),
     };
-  }, [movimientos, congelados, config]);
+  }, [movimientos, congelados, config, mesSeleccionado]);
 
   const realVsPlan = useMemo(() => {
     if (!config) return [];
@@ -152,6 +158,20 @@ export function Stats() {
           <span className="etiqueta-kpi">Ritmo semanal (colchón)</span>
           <span className="valor-kpi">{formatoPesos(Math.max(0, kpis.ritmoSemanalColchon))}/sem</span>
         </div>
+        <div className={`tarjeta-kpi ${kpis.balance < 0 ? "alerta" : ""}`}>
+          <span className="icono-kpi" aria-hidden="true">
+            {ICONO_KPI.balance}
+          </span>
+          <span className="etiqueta-kpi">Balance (ingresos − egresos)</span>
+          <span className="valor-kpi">{formatoPesos(kpis.balance)}</span>
+        </div>
+        <div className="tarjeta-kpi">
+          <span className="icono-kpi" aria-hidden="true">
+            {ICONO_KPI.cumplimientoPresupuesto}
+          </span>
+          <span className="etiqueta-kpi">Cumplimiento de presupuesto</span>
+          <span className="valor-kpi">{formatoPorcentaje(kpis.cumplimientoPresupuesto)}</span>
+        </div>
       </div>
 
       <div className="selector-mes">
@@ -172,7 +192,9 @@ export function Stats() {
         {realVsPlan.map((fila) => (
           <div className="fila-real-plan" key={fila.categoria}>
             <div className="fila-real-plan-encabezado">
-              <span className="fila-categoria">{fila.categoria}</span>
+              <span className="fila-categoria">
+                {fila.categoria} <span className="fila-porcentaje">· {fila.porcentaje}%</span>
+              </span>
               <span
                 className={`semaforo semaforo-${fila.estado === "Excedido" ? "malo" : fila.estado === "En plan" ? "bueno" : "neutro"}`}
               >

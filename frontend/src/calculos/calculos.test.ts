@@ -2,7 +2,9 @@ import { describe, expect, it } from "vitest";
 import {
   calcularAportePorPersona,
   calcularAvanceCajita,
+  calcularBalance,
   calcularBurnRate,
+  calcularCumplimientoPresupuesto,
   calcularPresupuestoCategoria,
   calcularRealVsPlan,
   calcularRentaSobreIngreso,
@@ -187,6 +189,28 @@ describe("sumarCongeladoTotal y sumarCongeladoPorCajita", () => {
     ];
     expect(sumarCongeladoTotal(congelados)).toBe(6500);
     expect(sumarCongeladoPorCajita(congelados, "Colchón mudanza")).toBe(5000);
+  });
+});
+
+describe("calcularBalance", () => {
+  it("resta egresos a ingresos", () => {
+    const movimientos = [
+      movimiento({ tipo: "Ingreso", categoria: "Sueldo", monto: 19000 }),
+      movimiento({ tipo: "Egreso", monto: 850 }),
+    ];
+    expect(calcularBalance(movimientos)).toBe(18150);
+  });
+});
+
+describe("calcularCumplimientoPresupuesto", () => {
+  it("divide los egresos del mes entre el ingreso total planeado", () => {
+    const movimientos = [movimiento({ monto: 850, fecha: "2026-07-05" })];
+    expect(calcularCumplimientoPresupuesto(movimientos, configBase, "2026-07")).toBeCloseTo(850 / 19000, 4);
+  });
+
+  it("ignora movimientos de otros meses", () => {
+    const movimientos = [movimiento({ monto: 999999, fecha: "2026-06-05" })];
+    expect(calcularCumplimientoPresupuesto(movimientos, configBase, "2026-07")).toBe(0);
   });
 });
 

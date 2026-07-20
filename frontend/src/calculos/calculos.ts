@@ -33,6 +33,7 @@ export type EstadoPlan = "En plan" | "Excedido" | "Sin datos";
 
 export interface RealVsPlanCategoria {
   categoria: string;
+  porcentaje: number;
   real: number;
   plan: number;
   delta: number;
@@ -52,7 +53,7 @@ export function calcularRealVsPlan(
     const hayDatos = categoria in realPorCategoria;
     const real = realPorCategoria[categoria] ?? 0;
     const estado: EstadoPlan = !hayDatos ? "Sin datos" : real <= plan ? "En plan" : "Excedido";
-    return { categoria, real, plan, delta: real - plan, estado };
+    return { categoria, porcentaje, real, plan, delta: real - plan, estado };
   });
 }
 
@@ -105,6 +106,21 @@ export function calcularRitmoSemanalCajita(meta: number, ahorrado: number, seman
 
 export function sumarMontoPorTipo(movimientos: Movimiento[], tipo: TipoMovimiento): number {
   return movimientos.filter((mov) => mov.tipo === tipo).reduce((acc, mov) => acc + mov.monto, 0);
+}
+
+export function calcularBalance(movimientos: Movimiento[]): number {
+  return sumarMontoPorTipo(movimientos, "Ingreso") - sumarMontoPorTipo(movimientos, "Egreso");
+}
+
+// Qué tan cerca del presupuesto total van este mes (no por categoría, sino
+// en conjunto): egresos reales del mes / ingreso total planeado.
+export function calcularCumplimientoPresupuesto(movimientos: Movimiento[], config: Config, mes: string): number {
+  const ingresoTotal = config.ingresoMau + config.ingresoDaya;
+  if (ingresoTotal <= 0) return 0;
+  const egresosDelMes = movimientos
+    .filter((mov) => mov.tipo === "Egreso" && obtenerMesISO(mov.fecha) === mes)
+    .reduce((acc, mov) => acc + mov.monto, 0);
+  return egresosDelMes / ingresoTotal;
 }
 
 export function sumarMontoPorCategoria(movimientos: Movimiento[], categoria: string): number {

@@ -49,7 +49,14 @@ def calcular_real_vs_plan(movimientos, config, mes):
         else:
             estado = "Excedido"
         filas.append(
-            {"categoria": categoria, "real": real, "plan": plan, "delta": real - plan, "estado": estado}
+            {
+                "categoria": categoria,
+                "porcentaje": porcentaje,
+                "real": real,
+                "plan": plan,
+                "delta": real - plan,
+                "estado": estado,
+            }
         )
     return filas
 
@@ -99,6 +106,20 @@ def calcular_ritmo_semanal_cajita(meta, ahorrado, semanas_para_mudanza):
 
 def sumar_monto_por_tipo(movimientos, tipo):
     return sum(mov["monto"] for mov in movimientos if mov["tipo"] == tipo)
+
+
+def calcular_balance(movimientos):
+    return sumar_monto_por_tipo(movimientos, "Ingreso") - sumar_monto_por_tipo(movimientos, "Egreso")
+
+
+def calcular_cumplimiento_presupuesto(movimientos, config, mes):
+    ingreso_total = config["ingresoMau"] + config["ingresoDaya"]
+    if ingreso_total <= 0:
+        return 0
+    egresos_del_mes = sum(
+        mov["monto"] for mov in movimientos if mov["tipo"] == "Egreso" and obtener_mes_iso(mov["fecha"]) == mes
+    )
+    return egresos_del_mes / ingreso_total
 
 
 def sumar_monto_por_categoria(movimientos, categoria):

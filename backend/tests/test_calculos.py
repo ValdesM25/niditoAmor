@@ -7,7 +7,9 @@ sys.path.insert(0, str(Path(__file__).parent.parent / "src"))
 from calculos import (  # noqa: E402
     calcular_aporte_por_persona,
     calcular_avance_cajita,
+    calcular_balance,
     calcular_burn_rate,
+    calcular_cumplimiento_presupuesto,
     calcular_presupuesto_categoria,
     calcular_real_vs_plan,
     calcular_renta_sobre_ingreso,
@@ -171,6 +173,24 @@ def test_sumar_congelado_total_y_por_cajita():
     ]
     assert sumar_congelado_total(congelados) == 6500
     assert sumar_congelado_por_cajita(congelados, "Colchón mudanza") == 5000
+
+
+def test_balance():
+    movimientos = [
+        movimiento(tipo="Ingreso", categoria="Sueldo", monto=19000),
+        movimiento(tipo="Egreso", monto=850),
+    ]
+    assert calcular_balance(movimientos) == 18150
+
+
+def test_cumplimiento_presupuesto():
+    movimientos = [movimiento(monto=850, fecha="2026-07-05")]
+    assert math.isclose(calcular_cumplimiento_presupuesto(movimientos, CONFIG_BASE, "2026-07"), 850 / 19000, abs_tol=1e-4)
+
+
+def test_cumplimiento_presupuesto_ignora_otros_meses():
+    movimientos = [movimiento(monto=999999, fecha="2026-06-05")]
+    assert calcular_cumplimiento_presupuesto(movimientos, CONFIG_BASE, "2026-07") == 0
 
 
 def test_aporte_por_persona_ambos_se_reparte_proporcional():

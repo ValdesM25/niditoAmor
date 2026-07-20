@@ -170,6 +170,8 @@ def _resumen(event):
             "ritmoSemanalColchon": calculos.calcular_ritmo_semanal_cajita(
                 meta_colchon, ahorrado_colchon, config["semanasParaMudanza"]
             ),
+            "balance": calculos.calcular_balance(movimientos),
+            "cumplimientoPresupuesto": calculos.calcular_cumplimiento_presupuesto(movimientos, config, mes),
         },
         "realVsPlan": calculos.calcular_real_vs_plan(movimientos, config, mes),
         "aportePorPersona": calculos.calcular_aporte_por_persona(movimientos, config, mes),

@@ -169,7 +169,10 @@ def test_resumen_calcula_kpis(entorno_dynamo):
     resumen = json.loads(respuesta["body"])
     assert resumen["kpis"]["burnRate"] == 3000
     assert resumen["kpis"]["avanceColchon"] == 0.25
+    assert resumen["kpis"]["balance"] == -3000
+    assert resumen["kpis"]["cumplimientoPresupuesto"] == 3000 / 19000
     assert resumen["realVsPlan"][0]["categoria"] == "Comida"
+    assert resumen["realVsPlan"][0]["porcentaje"] == 20
 
 
 def test_export_csv(entorno_dynamo):
