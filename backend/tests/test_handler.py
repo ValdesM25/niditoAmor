@@ -15,6 +15,10 @@ TABLA_NOMBRE = "nidito-amor-test"
 @pytest.fixture
 def entorno_dynamo(monkeypatch):
     monkeypatch.setenv("TABLA_NOMBRE", TABLA_NOMBRE)
+    # En Lambda, AWS_REGION lo pone el runtime solo. Localmente lo toma del
+    # ~/.aws/config de quien lo corra — pero en CI no hay ninguno de los dos,
+    # así que hay que fijarlo a mano para que los tests no dependan de eso.
+    monkeypatch.setenv("AWS_DEFAULT_REGION", "us-east-1")
     with mock_aws():
         dynamodb = boto3.resource("dynamodb", region_name="us-east-1")
         dynamodb.create_table(
