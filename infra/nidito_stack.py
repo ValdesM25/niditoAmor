@@ -133,7 +133,12 @@ class NiditoStack(Stack):
                 proveedor_github.open_id_connect_provider_arn,
                 conditions={
                     "StringEquals": {"token.actions.githubusercontent.com:aud": "sts.amazonaws.com"},
-                    "StringLike": {"token.actions.githubusercontent.com:sub": f"repo:{REPO_GITHUB}:ref:refs/heads/main"},
+                    # GitHub agrega los IDs numéricos inmutables de owner/repo al
+                    # claim "sub" (ej. "ValdesM25@79029357/niditoAmor@1307052422"),
+                    # así que hace falta el comodín después de cada nombre.
+                    "StringLike": {
+                        "token.actions.githubusercontent.com:sub": f"repo:{REPO_GITHUB.split('/')[0]}*/{REPO_GITHUB.split('/')[1]}*:ref:refs/heads/main"
+                    },
                 },
             ),
             description="Asumido por GitHub Actions (rama main) para correr `cdk deploy` del backend.",
