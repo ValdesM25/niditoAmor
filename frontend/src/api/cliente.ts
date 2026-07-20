@@ -49,3 +49,14 @@ export function obtenerConfigRemota(): Promise<Config> {
 export function guardarConfigRemota(config: Config): Promise<Config> {
   return peticion("/config", { method: "PUT", body: JSON.stringify(config) });
 }
+
+export async function exportarCsvRemoto(): Promise<string> {
+  const token = await obtenerAccessTokenValido();
+  if (!token) throw new Error("Sin sesión activa");
+
+  const respuesta = await fetch(`${URL_API}/export.csv`, {
+    headers: { Authorization: `Bearer ${token}` },
+  });
+  if (!respuesta.ok) throw new Error(`Error ${respuesta.status}`);
+  return respuesta.text();
+}

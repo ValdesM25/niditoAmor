@@ -17,3 +17,7 @@ export function pesosACentavos(texto: string): number {
 export function mesActualISO(): string {
   return new Date().toISOString().slice(0, 7);
 }
+
+export function centavosAPesos(centavos: number): number {
+  return centavos / 100;
+}

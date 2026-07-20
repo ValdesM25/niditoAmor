@@ -1,12 +1,13 @@
 import { useEffect, useState } from "react";
 import "./App.css";
+import { Ajustes } from "./pantallas/Ajustes";
 import { cerrarSesion, haySesion } from "./auth/sesion";
 import { Captura } from "./pantallas/Captura";
 import { Login } from "./pantallas/Login";
 import { Stats } from "./pantallas/Stats";
 import { sincronizar } from "./sincronizacion/sync";
 
-type Pantalla = "captura" | "stats";
+type Pantalla = "captura" | "stats" | "ajustes";
 
 function App() {
   const [pantalla, setPantalla] = useState<Pantalla>("captura");
@@ -37,7 +38,11 @@ function App() {
         </button>
       </header>
 
-      <main className="contenido-app">{pantalla === "captura" ? <Captura /> : <Stats />}</main>
+      <main className="contenido-app">
+        {pantalla === "captura" && <Captura />}
+        {pantalla === "stats" && <Stats />}
+        {pantalla === "ajustes" && <Ajustes />}
+      </main>
 
       <nav className="nav-inferior">
         <button
@@ -59,6 +64,16 @@ function App() {
             📊
           </span>
           Resumen
+        </button>
+        <button
+          type="button"
+          className={pantalla === "ajustes" ? "boton-nav activo" : "boton-nav"}
+          onClick={() => setPantalla("ajustes")}
+        >
+          <span className="icono-nav" aria-hidden="true">
+            ⚙️
+          </span>
+          Ajustes
         </button>
       </nav>
     </div>
