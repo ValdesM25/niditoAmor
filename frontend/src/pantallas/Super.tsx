@@ -1,8 +1,19 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { actualizarItemSesionRemoto, obtenerSesionCompraRemota, terminarSesionCompraRemota } from "../api/cliente";
+import {
+  actualizarItemSesionRemoto,
+  eliminarArticuloRemoto,
+  obtenerSesionCompraRemota,
+  terminarSesionCompraRemota,
+} from "../api/cliente";
 import { agruparConsumoPorArticulo } from "../calculos/calculos";
 import type { ArticuloSuper } from "../calculos/tipos";
-import { encolarSync, guardarArticulo, obtenerArticulos, obtenerRegistrosCompra } from "../almacenamiento/db";
+import {
+  encolarSync,
+  eliminarArticulo,
+  guardarArticulo,
+  obtenerArticulos,
+  obtenerRegistrosCompra,
+} from "../almacenamiento/db";
 import { sincronizar } from "../sincronizacion/sync";
 import { formatoPesos, mesActualISO, pesosACentavos } from "../utilidades/formato";
 
@@ -26,6 +37,7 @@ export function Super() {
   const [estado, setEstado] = useState<Record<string, EstadoItem>>({});
   const [nombreNuevo, setNombreNuevo] = useState("");
   const [precioNuevo, setPrecioNuevo] = useState("");
+  const [mensaje, setMensaje] = useState<string | null>(null);
   const intervaloRef = useRef<number | null>(null);
 
   async function recargar() {
@@ -78,6 +90,18 @@ export function Super() {
     void sincronizar();
     setNombreNuevo("");
     setPrecioNuevo("");
+    await recargar();
+  }
+
+  async function borrarArticulo(articulo: ArticuloSuper) {
+    try {
+      await eliminarArticuloRemoto(articulo.id);
+    } catch {
+      setMensaje("No se pudo borrar — revisa tu conexión e intenta de nuevo.");
+      setTimeout(() => setMensaje(null), 3000);
+      return;
+    }
+    await eliminarArticulo(articulo.id);
     await recargar();
   }
 
@@ -184,10 +208,19 @@ export function Super() {
           <div className="campo-ajuste-fila" key={articulo.id}>
             <span className="etiqueta">{articulo.nombre}</span>
             <span className="valor-articulo">{formatoPesos(articulo.precioEstimado)}</span>
+            <button
+              type="button"
+              className="boton-borrar"
+              onClick={() => borrarArticulo(articulo)}
+              aria-label="Borrar artículo"
+            >
+              🗑️
+            </button>
           </div>
         ))}
         {articulos.length === 0 && <p className="sin-datos">Todavía no hay artículos en tu lista.</p>}
       </div>
+      {mensaje && <p className="ajustes-mensaje">{mensaje}</p>}
 
       <div className="formulario-congelar">
         <input

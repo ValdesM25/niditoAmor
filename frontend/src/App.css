@@ -898,3 +898,60 @@
   margin-bottom: 0;
   width: 90px;
 }
+
+/* ---- Lista de movimientos (Stats) y botón de borrar (reusado en Ajustes/Súper) ---- */
+
+.lista-movimientos {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.fila-movimiento {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 12px;
+  background: var(--color-superficie);
+  border-radius: var(--radio-md);
+  box-shadow: var(--sombra-sm);
+}
+
+.fila-movimiento-info {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.fila-movimiento-info .valor-egreso,
+.fila-movimiento-info .valor-ingreso {
+  font-weight: 700;
+  font-size: 14px;
+}
+
+.fila-movimiento-detalle {
+  font-size: 12px;
+  color: var(--color-texto-suave);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.boton-borrar {
+  flex-shrink: 0;
+  border: none;
+  background: none;
+  font-size: 16px;
+  padding: 8px;
+  border-radius: var(--radio-pill);
+}
+
+.boton-borrar:active {
+  background: var(--color-alerta-bg);
+}
+
+.campo-ajuste-fila .boton-borrar {
+  padding: 4px 8px;
+}

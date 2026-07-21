@@ -34,6 +34,10 @@ export function listarMovimientosRemotos(desde?: string, hasta?: string): Promis
   return peticion(`/movimientos${parametros}`);
 }
 
+export function eliminarMovimientoRemoto(id: string): Promise<void> {
+  return peticion(`/movimientos/${id}`, { method: "DELETE" });
+}
+
 export function crearCongeladoRemoto(congelado: Congelado): Promise<Congelado> {
   return peticion("/congelados", { method: "POST", body: JSON.stringify(congelado) });
 }

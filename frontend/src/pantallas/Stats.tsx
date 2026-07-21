@@ -16,8 +16,9 @@ import {
   sumarMontoPorCategoria,
   sumarMontoPorTipo,
 } from "../calculos/calculos";
+import { eliminarMovimientoRemoto } from "../api/cliente";
 import type { Config, Congelado, Movimiento } from "../calculos/tipos";
-import { obtenerCongelados, obtenerConfig, obtenerMovimientos } from "../almacenamiento/db";
+import { eliminarMovimiento, obtenerCongelados, obtenerConfig, obtenerMovimientos, quitarDeColaSync } from "../almacenamiento/db";
 import { formatoPesos, mesActualISO } from "../utilidades/formato";
 
 const SIMBOLO_ESTADO: Record<string, string> = {
@@ -53,12 +54,33 @@ export function Stats() {
   const [congelados, setCongelados] = useState<Congelado[]>([]);
   const [config, setConfig] = useState<Config | null>(null);
   const [mesSeleccionado, setMesSeleccionado] = useState(mesActualISO());
+  const [borrando, setBorrando] = useState<string | null>(null);
+  const [mensaje, setMensaje] = useState<string | null>(null);
 
-  useEffect(() => {
+  async function cargarDatos() {
     obtenerMovimientos().then(setMovimientos);
     obtenerCongelados().then(setCongelados);
     obtenerConfig().then(setConfig);
+  }
+
+  useEffect(() => {
+    cargarDatos();
   }, []);
+
+  async function manejarEliminar(mov: Movimiento) {
+    setBorrando(mov.id);
+    setMensaje(null);
+    try {
+      await eliminarMovimientoRemoto(mov.id);
+      await eliminarMovimiento(mov.id);
+      await quitarDeColaSync(mov.id);
+      await cargarDatos();
+    } catch {
+      setMensaje("No se pudo borrar — revisa tu conexión e intenta de nuevo.");
+    } finally {
+      setBorrando(null);
+    }
+  }
 
   const meses = useMemo(() => {
     const unicos = new Set(movimientos.map((mov) => obtenerMesISO(mov.fecha)));
@@ -99,6 +121,14 @@ export function Stats() {
   );
 
   const maximoGastoCategoria = Math.max(1, ...Object.values(gastoPorCategoria));
+
+  const movimientosDelMes = useMemo(
+    () =>
+      movimientos
+        .filter((mov) => obtenerMesISO(mov.fecha) === mesSeleccionado)
+        .sort((a, b) => b.fecha.localeCompare(a.fecha)),
+    [movimientos, mesSeleccionado],
+  );
 
   if (!config || !kpis) {
     return (
@@ -231,6 +261,34 @@ export function Stats() {
         ))}
         {Object.keys(gastoPorCategoria).length === 0 && <p className="sin-datos">Sin gastos registrados este mes.</p>}
       </div>
+
+      <h2 className="seccion-titulo">Movimientos del mes</h2>
+      <div className="lista-movimientos">
+        {movimientosDelMes.map((mov) => (
+          <div className="fila-movimiento" key={mov.id}>
+            <div className="fila-movimiento-info">
+              <span className={mov.tipo === "Egreso" ? "valor-egreso" : "valor-ingreso"}>
+                {formatoPesos(mov.monto)}
+              </span>
+              <span className="fila-movimiento-detalle">
+                {mov.categoria} · {mov.quien} · {mov.fecha}
+                {mov.nota && ` · ${mov.nota}`}
+              </span>
+            </div>
+            <button
+              type="button"
+              className="boton-borrar"
+              onClick={() => manejarEliminar(mov)}
+              disabled={borrando === mov.id}
+              aria-label="Borrar movimiento"
+            >
+              {borrando === mov.id ? "..." : "🗑️"}
+            </button>
+          </div>
+        ))}
+        {movimientosDelMes.length === 0 && <p className="sin-datos">Sin movimientos este mes.</p>}
+      </div>
+      {mensaje && <p className="ajustes-mensaje">{mensaje}</p>}
     </div>
   );
 }

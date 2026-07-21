@@ -1,7 +1,8 @@
 import { useEffect, useState } from "react";
-import { exportarCsvRemoto, guardarConfigRemota } from "../api/cliente";
+import { eliminarServicioRemoto, exportarCsvRemoto, guardarConfigRemota } from "../api/cliente";
 import {
   encolarSync,
+  eliminarServicio,
   guardarConfig,
   guardarMovimiento,
   guardarServicio,
@@ -104,6 +105,17 @@ export function Ajustes() {
     void sincronizar();
     setMensaje(`Registrado: pagaste ${servicio.nombre}.`);
     setTimeout(() => setMensaje(null), 3000);
+  }
+
+  async function borrarServicio(servicio: Servicio) {
+    try {
+      await eliminarServicioRemoto(servicio.id);
+    } catch {
+      setMensaje("No se pudo borrar — revisa tu conexión e intenta de nuevo.");
+      return;
+    }
+    await eliminarServicio(servicio.id);
+    await cargarServicios();
   }
 
   const sumaPorcentajes = Object.values(reglaPresupuesto).reduce((acc, v) => acc + (Number(v) || 0), 0);
@@ -259,10 +271,20 @@ export function Ajustes() {
           return (
             <div className="tarjeta-cajita" key={servicio.id}>
               <div className="tarjeta-cajita-encabezado">
-                <span className="tarjeta-cajita-nombre">{servicio.nombre}</span>
-                <span className={dias <= 5 ? "valor-egreso" : "tarjeta-cajita-porcentaje"}>
-                  {dias === 0 ? "Hoy" : `${dias} días`}
-                </span>
+                <div>
+                  <span className="tarjeta-cajita-nombre">{servicio.nombre}</span>{" "}
+                  <span className={dias <= 5 ? "valor-egreso" : "tarjeta-cajita-porcentaje"}>
+                    {dias === 0 ? "Hoy" : `${dias} días`}
+                  </span>
+                </div>
+                <button
+                  type="button"
+                  className="boton-borrar"
+                  onClick={() => borrarServicio(servicio)}
+                  aria-label="Borrar servicio"
+                >
+                  🗑️
+                </button>
               </div>
               <div className="tarjeta-cajita-montos">
                 <span>Día de pago: {servicio.diaDePago}</span>
