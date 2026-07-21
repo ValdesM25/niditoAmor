@@ -5,12 +5,13 @@ import { Ajustes } from "./pantallas/Ajustes";
 import { cerrarSesion, haySesion } from "./auth/sesion";
 import { Captura } from "./pantallas/Captura";
 import { Login } from "./pantallas/Login";
+import { Servicios } from "./pantallas/Servicios";
 import { Stats } from "./pantallas/Stats";
 import { Super } from "./pantallas/Super";
 import { sincronizar } from "./sincronizacion/sync";
 import { alternarTema, obtenerTema } from "./utilidades/tema";
 
-type Pantalla = "captura" | "stats" | "super" | "ahorro" | "ajustes";
+type Pantalla = "captura" | "stats" | "super" | "ahorro" | "servicios" | "ajustes";
 
 function App() {
   const [pantalla, setPantalla] = useState<Pantalla>("captura");
@@ -50,6 +51,7 @@ function App() {
         {pantalla === "stats" && <Stats />}
         {pantalla === "super" && <Super />}
         {pantalla === "ahorro" && <Ahorro />}
+        {pantalla === "servicios" && <Servicios />}
         {pantalla === "ajustes" && <Ajustes />}
       </main>
 
@@ -93,6 +95,16 @@ function App() {
             📦
           </span>
           Ahorro
+        </button>
+        <button
+          type="button"
+          className={pantalla === "servicios" ? "boton-nav activo" : "boton-nav"}
+          onClick={() => setPantalla("servicios")}
+        >
+          <span className="icono-nav" aria-hidden="true">
+            📅
+          </span>
+          Servicios
         </button>
         <button
           type="button"
