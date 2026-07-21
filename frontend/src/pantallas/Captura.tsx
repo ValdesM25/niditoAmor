@@ -93,14 +93,14 @@ export function Captura() {
       <div className="selector-tipo">
         <button
           type="button"
-          className={tipo === "Egreso" ? "boton-tipo activo" : "boton-tipo"}
+          className={tipo === "Egreso" ? "boton-tipo activo egreso" : "boton-tipo"}
           onClick={() => setTipo("Egreso")}
         >
           Gasto
         </button>
         <button
           type="button"
-          className={tipo === "Ingreso" ? "boton-tipo activo" : "boton-tipo"}
+          className={tipo === "Ingreso" ? "boton-tipo activo ingreso" : "boton-tipo"}
           onClick={() => setTipo("Ingreso")}
         >
           Ingreso

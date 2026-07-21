@@ -158,12 +158,14 @@ export function Stats() {
           <span className="etiqueta-kpi">Ritmo semanal (colchón)</span>
           <span className="valor-kpi">{formatoPesos(Math.max(0, kpis.ritmoSemanalColchon))}/sem</span>
         </div>
-        <div className={`tarjeta-kpi ${kpis.balance < 0 ? "alerta" : ""}`}>
+        <div className="tarjeta-kpi">
           <span className="icono-kpi" aria-hidden="true">
             {ICONO_KPI.balance}
           </span>
           <span className="etiqueta-kpi">Balance (ingresos − egresos)</span>
-          <span className="valor-kpi">{formatoPesos(kpis.balance)}</span>
+          <span className={`valor-kpi ${kpis.balance < 0 ? "valor-egreso" : "valor-ingreso"}`}>
+            {formatoPesos(kpis.balance)}
+          </span>
         </div>
         <div className="tarjeta-kpi">
           <span className="icono-kpi" aria-hidden="true">

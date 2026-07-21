@@ -2,6 +2,13 @@
 <html lang="es-MX">
   <head>
     <meta charset="UTF-8" />
+    <script>
+      // Aplica el tema guardado ANTES de que se pinte nada, para que no
+      // parpadee claro-y-luego-oscuro al abrir la app. Por defecto es claro.
+      if (localStorage.getItem("nidito-tema") === "dark") {
+        document.documentElement.setAttribute("data-theme", "dark");
+      }
+    </script>
     <link rel="icon" type="image/svg+xml" href="/icon.svg" />
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
     <link rel="manifest" href="/manifest.json" />

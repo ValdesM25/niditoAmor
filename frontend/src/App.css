@@ -73,6 +73,21 @@
   opacity: 0.6;
 }
 
+.boton-tema {
+  position: absolute;
+  left: 20px;
+  border: none;
+  background: none;
+  font-size: 18px;
+  padding: 6px;
+  line-height: 1;
+  border-radius: var(--radio-pill);
+}
+
+.boton-tema:active {
+  background: var(--color-neutro-bg);
+}
+
 /* ---- Pantalla Login ---- */
 
 .pantalla-login {
@@ -228,8 +243,14 @@
   transition: background-color 0.18s ease, color 0.18s ease, transform 0.1s ease;
 }
 
-.boton-tipo.activo {
-  background: var(--color-primario);
+.boton-tipo.activo.egreso {
+  background: var(--color-egreso);
+  color: white;
+  box-shadow: var(--sombra-sm);
+}
+
+.boton-tipo.activo.ingreso {
+  background: var(--color-ingreso);
   color: white;
   box-shadow: var(--sombra-sm);
 }
@@ -481,6 +502,14 @@
   font-weight: 700;
   font-variant-numeric: tabular-nums;
   color: var(--color-texto);
+}
+
+.valor-ingreso {
+  color: var(--color-ingreso);
+}
+
+.valor-egreso {
+  color: var(--color-egreso);
 }
 
 .tarjeta-kpi.alerta .valor-kpi {
