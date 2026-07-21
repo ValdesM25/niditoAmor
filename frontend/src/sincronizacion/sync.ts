@@ -8,10 +8,12 @@ import {
   listarCongeladosRemotos,
   listarMovimientosRemotos,
   listarServiciosRemotos,
+  obtenerConfigRemota,
 } from "../api/cliente";
 import {
   guardarArticulo,
   guardarCongelado,
+  guardarConfig,
   guardarMovimiento,
   guardarRegistroCompra,
   guardarServicio,
@@ -57,18 +59,20 @@ async function subirPendientes(): Promise<void> {
 // `put` usa el mismo id como key, esto no duplica nada — solo actualiza
 // la copia local para que las pantallas vean los datos combinados.
 async function bajarRemotos(): Promise<void> {
-  const [movimientos, congelados, servicios, articulos, compras] = await Promise.all([
+  const [movimientos, congelados, servicios, articulos, compras, config] = await Promise.all([
     listarMovimientosRemotos(),
     listarCongeladosRemotos(),
     listarServiciosRemotos(),
     listarArticulosRemotos(),
     listarComprasRemotas(),
+    obtenerConfigRemota(),
   ]);
   await Promise.all(movimientos.map(guardarMovimiento));
   await Promise.all(congelados.map(guardarCongelado));
   await Promise.all(servicios.map(guardarServicio));
   await Promise.all(articulos.map(guardarArticulo));
   await Promise.all(compras.map(guardarRegistroCompra));
+  await guardarConfig(config);
 }
 
 export async function sincronizar(): Promise<void> {
