@@ -71,13 +71,16 @@ export function Ajustes() {
   async function agregarServicio() {
     const dia = Number(diaServicio);
     if (!nombreServicio.trim() || dia < 1 || dia > 31) return;
-    await guardarServicio({
+    const servicio: Servicio = {
       id: crypto.randomUUID(),
       nombre: nombreServicio.trim(),
       categoria: categoriaServicio,
       montoEstimado: pesosACentavos(montoServicio),
       diaDePago: dia,
-    });
+    };
+    await guardarServicio(servicio);
+    await encolarSync({ id: servicio.id, entidad: "servicio", payload: servicio });
+    void sincronizar();
     setNombreServicio("");
     setMontoServicio("");
     setDiaServicio("");

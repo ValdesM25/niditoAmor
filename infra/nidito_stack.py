@@ -105,6 +105,16 @@ class NiditoStack(Stack):
             (apigwv2.HttpMethod.GET, "/config"),
             (apigwv2.HttpMethod.PUT, "/config"),
             (apigwv2.HttpMethod.GET, "/export.csv"),
+            (apigwv2.HttpMethod.POST, "/servicios"),
+            (apigwv2.HttpMethod.GET, "/servicios"),
+            (apigwv2.HttpMethod.DELETE, "/servicios/{id}"),
+            (apigwv2.HttpMethod.POST, "/articulos"),
+            (apigwv2.HttpMethod.GET, "/articulos"),
+            (apigwv2.HttpMethod.DELETE, "/articulos/{id}"),
+            (apigwv2.HttpMethod.GET, "/compras"),
+            (apigwv2.HttpMethod.GET, "/sesion-compra"),
+            (apigwv2.HttpMethod.PUT, "/sesion-compra/items/{articuloId}"),
+            (apigwv2.HttpMethod.POST, "/sesion-compra/terminar"),
         ]
         for metodo, ruta in rutas:
             api.add_routes(path=ruta, methods=[metodo], integration=integracion, authorizer=autorizador)

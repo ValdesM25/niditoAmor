@@ -112,12 +112,12 @@ export async function guardarConfig(config: Config): Promise<void> {
 // subir al backend. Guardar localmente en IndexedDB ya funciona sin red;
 // esta cola es solo lo que falta por empujar hacia arriba.
 
-export type EntidadPendiente = "movimiento" | "congelado";
+export type EntidadPendiente = "movimiento" | "congelado" | "servicio" | "articulo";
 
 export interface ItemPendiente {
   id: string;
   entidad: EntidadPendiente;
-  payload: Movimiento | Congelado;
+  payload: Movimiento | Congelado | Servicio | ArticuloSuper;
 }
 
 export async function encolarSync(item: ItemPendiente): Promise<void> {

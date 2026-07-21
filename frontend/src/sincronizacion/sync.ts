@@ -1,12 +1,25 @@
 import {
+  crearArticuloRemoto,
   crearCongeladoRemoto,
   crearMovimientoRemoto,
+  crearServicioRemoto,
+  listarArticulosRemotos,
+  listarComprasRemotas,
   listarCongeladosRemotos,
   listarMovimientosRemotos,
+  listarServiciosRemotos,
 } from "../api/cliente";
-import { guardarCongelado, guardarMovimiento, listarColaSync, quitarDeColaSync } from "../almacenamiento/db";
+import {
+  guardarArticulo,
+  guardarCongelado,
+  guardarMovimiento,
+  guardarRegistroCompra,
+  guardarServicio,
+  listarColaSync,
+  quitarDeColaSync,
+} from "../almacenamiento/db";
 import { haySesion } from "../auth/sesion";
-import type { Congelado, Movimiento } from "../calculos/tipos";
+import type { ArticuloSuper, Congelado, Movimiento, Servicio } from "../calculos/tipos";
 
 let sincronizando = false;
 
@@ -18,10 +31,19 @@ async function subirPendientes(): Promise<void> {
   const pendientes = await listarColaSync();
   for (const item of pendientes) {
     try {
-      if (item.entidad === "movimiento") {
-        await crearMovimientoRemoto(item.payload as Movimiento);
-      } else {
-        await crearCongeladoRemoto(item.payload as Congelado);
+      switch (item.entidad) {
+        case "movimiento":
+          await crearMovimientoRemoto(item.payload as Movimiento);
+          break;
+        case "congelado":
+          await crearCongeladoRemoto(item.payload as Congelado);
+          break;
+        case "servicio":
+          await crearServicioRemoto(item.payload as Servicio);
+          break;
+        case "articulo":
+          await crearArticuloRemoto(item.payload as ArticuloSuper);
+          break;
       }
       await quitarDeColaSync(item.id);
     } catch {
@@ -33,11 +55,20 @@ async function subirPendientes(): Promise<void> {
 // Trae lo que el backend ya tiene (incluyendo lo que capturó la otra
 // persona desde su propio celular) y lo mezcla en IndexedDB local. Como
 // `put` usa el mismo id como key, esto no duplica nada — solo actualiza
-// la copia local para que Captura/Stats vean los datos combinados.
+// la copia local para que las pantallas vean los datos combinados.
 async function bajarRemotos(): Promise<void> {
-  const [movimientos, congelados] = await Promise.all([listarMovimientosRemotos(), listarCongeladosRemotos()]);
+  const [movimientos, congelados, servicios, articulos, compras] = await Promise.all([
+    listarMovimientosRemotos(),
+    listarCongeladosRemotos(),
+    listarServiciosRemotos(),
+    listarArticulosRemotos(),
+    listarComprasRemotas(),
+  ]);
   await Promise.all(movimientos.map(guardarMovimiento));
   await Promise.all(congelados.map(guardarCongelado));
+  await Promise.all(servicios.map(guardarServicio));
+  await Promise.all(articulos.map(guardarArticulo));
+  await Promise.all(compras.map(guardarRegistroCompra));
 }
 
 export async function sincronizar(): Promise<void> {

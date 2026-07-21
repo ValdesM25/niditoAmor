@@ -61,11 +61,16 @@ pareja usando la app):
 | Movimiento | `MOV#<fecha ISO>#<id>` |
 | Congelado (depósito a cajita) | `CONG#<fecha ISO>#<id>` |
 | Config (singleton) | `CONFIG` |
+| Servicio (calendario de pagos) | `SERVICIO#<id>` |
+| Artículo del súper | `ARTICULO#<id>` |
+| Registro de compra real | `COMPRA#<fecha ISO>#<id>` |
+| Sesión de compra en vivo (singleton) | `SESION_COMPRA` |
 
 - **Movimientos por rango de fechas:** `Query` con `sk BETWEEN "MOV#<desde>" AND "MOV#<hasta>~"` (o `begins_with("MOV#")` si no se filtra). Como el `sk` empieza con la fecha ISO, el orden lexicográfico coincide con el orden cronológico.
 - **Congelados por cajita:** se traen todos con `begins_with("CONG#")` y se filtra por `cajita` en el Lambda. El volumen de datos de una pareja (un puñado de depósitos a 3 cajitas) no justifica un GSI — así lo pide el spec.
 - **Eliminar un movimiento:** el `DELETE /movimientos/{id}` solo trae el `id`, no la fecha, así que primero se hace un `Query` con `FilterExpression id=:id` sobre el rango `MOV#` para encontrar su `sk` real, y luego se borra con `pk`+`sk`. Un query extra es aceptable a esta escala.
-- Sin GSI. Si el volumen crece mucho (no debería, es una app de 2 personas), el primer candidato sería un GSI por `cajita` para congelados.
+- **Sesión de compra en vivo:** documento singleton con un mapa `items: {articuloId: {comprado, precio, quien}}`. Se actualiza con `UpdateExpression` sobre un solo `items.#id` a la vez (no reescribe el documento completo), así que si Mau y Daya marcan artículos distintos al mismo tiempo no se pisan entre sí. Ambos celulares hacen `GET /sesion-compra` cada ~3s mientras el "Modo comprando" está abierto — con 2 usuarios, ese polling reemplaza sin problema a un WebSocket real y no agrega infraestructura nueva.
+- Sin GSI. Si el volumen crece mucho (no debería, es una app de 2 personas), el primer candidato sería un GSI por `cajita` para congelados o por `articuloId` para compras.
 
 ## Costo esperado
 

@@ -1,4 +1,4 @@
-import type { Config, Congelado, Movimiento } from "../calculos/tipos";
+import type { ArticuloSuper, Config, Congelado, Movimiento, RegistroCompra, Servicio } from "../calculos/tipos";
 import { obtenerAccessTokenValido } from "../auth/sesion";
 
 const URL_API = import.meta.env.VITE_API_URL;
@@ -48,6 +48,60 @@ export function obtenerConfigRemota(): Promise<Config> {
 
 export function guardarConfigRemota(config: Config): Promise<Config> {
   return peticion("/config", { method: "PUT", body: JSON.stringify(config) });
+}
+
+export function crearServicioRemoto(servicio: Servicio): Promise<Servicio> {
+  return peticion("/servicios", { method: "POST", body: JSON.stringify(servicio) });
+}
+
+export function listarServiciosRemotos(): Promise<Servicio[]> {
+  return peticion("/servicios");
+}
+
+export function eliminarServicioRemoto(id: string): Promise<void> {
+  return peticion(`/servicios/${id}`, { method: "DELETE" });
+}
+
+export function crearArticuloRemoto(articulo: ArticuloSuper): Promise<ArticuloSuper> {
+  return peticion("/articulos", { method: "POST", body: JSON.stringify(articulo) });
+}
+
+export function listarArticulosRemotos(): Promise<ArticuloSuper[]> {
+  return peticion("/articulos");
+}
+
+export function eliminarArticuloRemoto(id: string): Promise<void> {
+  return peticion(`/articulos/${id}`, { method: "DELETE" });
+}
+
+export function listarComprasRemotas(): Promise<RegistroCompra[]> {
+  return peticion("/compras");
+}
+
+export interface ItemSesionCompra {
+  comprado: boolean;
+  precio: number;
+  nombre: string;
+  quien: string;
+}
+
+export interface SesionCompra {
+  items: Record<string, ItemSesionCompra>;
+}
+
+export function obtenerSesionCompraRemota(): Promise<SesionCompra> {
+  return peticion("/sesion-compra");
+}
+
+export function actualizarItemSesionRemoto(
+  articuloId: string,
+  datos: { comprado: boolean; precio: number; nombre: string },
+): Promise<ItemSesionCompra> {
+  return peticion(`/sesion-compra/items/${articuloId}`, { method: "PUT", body: JSON.stringify(datos) });
+}
+
+export function terminarSesionCompraRemota(): Promise<{ total: number; comprados: number }> {
+  return peticion("/sesion-compra/terminar", { method: "POST" });
 }
 
 export async function exportarCsvRemoto(): Promise<string> {

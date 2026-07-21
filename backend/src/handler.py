@@ -77,8 +77,11 @@ def _crear_movimiento(event):
     datos = _cuerpo_json(event)
     _validar_campos(datos, ["fecha", "tipo", "categoria", "quien", "monto"])
 
+    # Respeta el id que ya trae el cliente (se generó offline, antes de
+    # sincronizar) — si el backend generara uno nuevo, la próxima bajada
+    # crearía un duplicado en vez de reconocerlo como el mismo movimiento.
     movimiento = {
-        "id": str(uuid.uuid4()),
+        "id": datos.get("id") or str(uuid.uuid4()),
         "fecha": datos["fecha"],
         "tipo": datos["tipo"],
         "categoria": datos["categoria"],
@@ -113,7 +116,7 @@ def _crear_congelado(event):
     _validar_campos(datos, ["fecha", "cajita", "quien", "monto"])
 
     congelado = {
-        "id": str(uuid.uuid4()),
+        "id": datos.get("id") or str(uuid.uuid4()),
         "fecha": datos["fecha"],
         "cajita": datos["cajita"],
         "quien": datos["quien"],
@@ -179,6 +182,131 @@ def _resumen(event):
     return _respuesta(200, resumen)
 
 
+def _crear_servicio(event):
+    datos = _cuerpo_json(event)
+    _validar_campos(datos, ["nombre", "categoria", "montoEstimado", "diaDePago"])
+    servicio = {
+        "id": datos.get("id") or str(uuid.uuid4()),
+        "nombre": datos["nombre"],
+        "categoria": datos["categoria"],
+        "montoEstimado": int(datos["montoEstimado"]),
+        "diaDePago": int(datos["diaDePago"]),
+    }
+    almacenamiento.crear_servicio(servicio)
+    return _respuesta(201, servicio)
+
+
+def _listar_servicios(_event):
+    return _respuesta(200, almacenamiento.listar_servicios())
+
+
+def _eliminar_servicio(event):
+    id_servicio = (event.get("pathParameters") or {}).get("id")
+    if not id_servicio:
+        return _error(400, "Falta el id del servicio")
+    almacenamiento.eliminar_servicio(id_servicio)
+    return _respuesta(204, "")
+
+
+def _crear_articulo(event):
+    datos = _cuerpo_json(event)
+    _validar_campos(datos, ["nombre", "precioEstimado"])
+    articulo = {
+        "id": datos.get("id") or str(uuid.uuid4()),
+        "nombre": datos["nombre"],
+        "precioEstimado": int(datos["precioEstimado"]),
+        "activo": bool(datos.get("activo", True)),
+    }
+    # Upsert: si el id ya existe, esto actualiza el artículo (así se
+    # refresca precioEstimado tras cada compra real, sin una ruta aparte).
+    almacenamiento.crear_articulo(articulo)
+    return _respuesta(201, articulo)
+
+
+def _listar_articulos(_event):
+    return _respuesta(200, almacenamiento.listar_articulos())
+
+
+def _eliminar_articulo(event):
+    id_articulo = (event.get("pathParameters") or {}).get("id")
+    if not id_articulo:
+        return _error(400, "Falta el id del artículo")
+    almacenamiento.eliminar_articulo(id_articulo)
+    return _respuesta(204, "")
+
+
+def _listar_compras(_event):
+    return _respuesta(200, almacenamiento.listar_registros_compra())
+
+
+def _obtener_sesion_compra(_event):
+    return _respuesta(200, almacenamiento.obtener_sesion_compra())
+
+
+def _actualizar_item_sesion_compra(event):
+    articulo_id = (event.get("pathParameters") or {}).get("articuloId")
+    if not articulo_id:
+        return _error(400, "Falta articuloId")
+    datos = _cuerpo_json(event)
+    _validar_campos(datos, ["precio"])
+    valor = {
+        "comprado": bool(datos.get("comprado", True)),
+        "precio": int(datos["precio"]),
+        "nombre": datos.get("nombre", ""),
+        "quien": _usuario_actual(event),
+    }
+    almacenamiento.actualizar_item_sesion_compra(articulo_id, valor)
+    return _respuesta(200, valor)
+
+
+def _terminar_sesion_compra(event):
+    sesion = almacenamiento.obtener_sesion_compra()
+    items = sesion.get("items", {})
+    fecha = datetime.now(timezone.utc).date().isoformat()
+
+    total = 0
+    comprados = 0
+    for articulo_id, datos in items.items():
+        if not datos.get("comprado"):
+            continue
+        precio = int(datos.get("precio", 0))
+        if precio <= 0:
+            continue
+        nombre = datos.get("nombre") or "Artículo"
+
+        almacenamiento.crear_registro_compra(
+            {
+                "id": str(uuid.uuid4()),
+                "articuloId": articulo_id,
+                "articuloNombre": nombre,
+                "fecha": fecha,
+                "precio": precio,
+                "cantidad": 1,
+            }
+        )
+        almacenamiento.crear_articulo({"id": articulo_id, "nombre": nombre, "precioEstimado": precio, "activo": True})
+        total += precio
+        comprados += 1
+
+    if total > 0:
+        almacenamiento.crear_movimiento(
+            {
+                "id": str(uuid.uuid4()),
+                "fecha": fecha,
+                "tipo": "Egreso",
+                "categoria": "Comida",
+                "quien": "Ambos",
+                "monto": total,
+                "nota": f"Súper ({comprados} artículos)",
+                "creadoPor": _usuario_actual(event),
+                "creadoEn": datetime.now(timezone.utc).isoformat(),
+            }
+        )
+
+    almacenamiento.terminar_sesion_compra()
+    return _respuesta(200, {"total": total, "comprados": comprados})
+
+
 def _exportar_csv(_event):
     movimientos = almacenamiento.listar_movimientos()
     salida = io.StringIO()
@@ -213,6 +341,16 @@ _RUTAS = {
     "GET /config": _obtener_config,
     "PUT /config": _guardar_config,
     "GET /export.csv": _exportar_csv,
+    "POST /servicios": _crear_servicio,
+    "GET /servicios": _listar_servicios,
+    "DELETE /servicios/{id}": _eliminar_servicio,
+    "POST /articulos": _crear_articulo,
+    "GET /articulos": _listar_articulos,
+    "DELETE /articulos/{id}": _eliminar_articulo,
+    "GET /compras": _listar_compras,
+    "GET /sesion-compra": _obtener_sesion_compra,
+    "PUT /sesion-compra/items/{articuloId}": _actualizar_item_sesion_compra,
+    "POST /sesion-compra/terminar": _terminar_sesion_compra,
 }
 
 

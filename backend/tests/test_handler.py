@@ -200,3 +200,141 @@ def test_ruta_no_encontrada(entorno_dynamo):
     handler = entorno_dynamo
     respuesta = handler.manejar(evento("GET", "/no-existe"), None)
     assert respuesta["statusCode"] == 404
+
+
+def test_crear_movimiento_respeta_id_del_cliente(entorno_dynamo):
+    # Si el backend generara un id nuevo en vez de respetar el que ya trae
+    # el cliente (creado offline), la siguiente bajada duplicaría el
+    # movimiento en vez de reconocerlo como el mismo.
+    handler = entorno_dynamo
+    id_cliente = "id-generado-offline"
+    respuesta = handler.manejar(
+        evento(
+            "POST",
+            "/movimientos",
+            {
+                "id": id_cliente,
+                "fecha": "2026-07-05",
+                "tipo": "Egreso",
+                "categoria": "Comida",
+                "quien": "Mau",
+                "monto": 5000,
+            },
+        ),
+        None,
+    )
+    creado = json.loads(respuesta["body"])
+    assert creado["id"] == id_cliente
+
+
+def test_crear_congelado_respeta_id_del_cliente(entorno_dynamo):
+    handler = entorno_dynamo
+    id_cliente = "id-congelado-offline"
+    respuesta = handler.manejar(
+        evento(
+            "POST",
+            "/congelados",
+            {"id": id_cliente, "fecha": "2026-07-05", "cajita": "Colchón mudanza", "quien": "Mau", "monto": 3000},
+        ),
+        None,
+    )
+    creado = json.loads(respuesta["body"])
+    assert creado["id"] == id_cliente
+
+
+def test_servicios(entorno_dynamo):
+    handler = entorno_dynamo
+    respuesta = handler.manejar(
+        evento(
+            "POST",
+            "/servicios",
+            {"nombre": "Internet", "categoria": "Servicios", "montoEstimado": 60000, "diaDePago": 5},
+        ),
+        None,
+    )
+    assert respuesta["statusCode"] == 201
+    creado = json.loads(respuesta["body"])
+
+    servicios = json.loads(handler.manejar(evento("GET", "/servicios"), None)["body"])
+    assert len(servicios) == 1
+    assert servicios[0]["nombre"] == "Internet"
+
+    respuesta = handler.manejar(evento("DELETE", "/servicios/{id}", path_params={"id": creado["id"]}), None)
+    assert respuesta["statusCode"] == 204
+    assert json.loads(handler.manejar(evento("GET", "/servicios"), None)["body"]) == []
+
+
+def test_articulos_upsert(entorno_dynamo):
+    handler = entorno_dynamo
+    respuesta = handler.manejar(evento("POST", "/articulos", {"nombre": "Leche", "precioEstimado": 2500}), None)
+    creado = json.loads(respuesta["body"])
+
+    # Upsert: mismo id, precio actualizado (así se refresca tras cada compra real)
+    handler.manejar(
+        evento("POST", "/articulos", {"id": creado["id"], "nombre": "Leche", "precioEstimado": 2700}), None
+    )
+    articulos = json.loads(handler.manejar(evento("GET", "/articulos"), None)["body"])
+    assert len(articulos) == 1
+    assert articulos[0]["precioEstimado"] == 2700
+
+    handler.manejar(evento("DELETE", "/articulos/{id}", path_params={"id": creado["id"]}), None)
+    assert json.loads(handler.manejar(evento("GET", "/articulos"), None)["body"]) == []
+
+
+def test_sesion_de_compra_en_vivo(entorno_dynamo):
+    handler = entorno_dynamo
+
+    # Sesión vacía al inicio
+    sesion = json.loads(handler.manejar(evento("GET", "/sesion-compra"), None)["body"])
+    assert sesion == {"items": {}}
+
+    # Mau marca "Leche" comprada
+    handler.manejar(
+        evento(
+            "PUT",
+            "/sesion-compra/items/{articuloId}",
+            {"comprado": True, "precio": 2500, "nombre": "Leche"},
+            path_params={"articuloId": "art-leche"},
+            usuario="Mau",
+        ),
+        None,
+    )
+    # Daya marca "Huevo" comprado, en paralelo — no debe pisar lo de Mau
+    handler.manejar(
+        evento(
+            "PUT",
+            "/sesion-compra/items/{articuloId}",
+            {"comprado": True, "precio": 4000, "nombre": "Huevo"},
+            path_params={"articuloId": "art-huevo"},
+            usuario="Daya",
+        ),
+        None,
+    )
+
+    sesion = json.loads(handler.manejar(evento("GET", "/sesion-compra"), None)["body"])
+    assert sesion["items"]["art-leche"]["precio"] == 2500
+    assert sesion["items"]["art-leche"]["quien"] == "Mau"
+    assert sesion["items"]["art-huevo"]["precio"] == 4000
+    assert sesion["items"]["art-huevo"]["quien"] == "Daya"
+
+    # Terminar compra: crea el movimiento agregado + registros + limpia sesión
+    respuesta = handler.manejar(evento("POST", "/sesion-compra/terminar"), None)
+    resultado = json.loads(respuesta["body"])
+    assert resultado["total"] == 6500
+    assert resultado["comprados"] == 2
+
+    movimientos = json.loads(handler.manejar(evento("GET", "/movimientos"), None)["body"])
+    assert len(movimientos) == 1
+    assert movimientos[0]["monto"] == 6500
+    assert movimientos[0]["categoria"] == "Comida"
+
+    compras = json.loads(handler.manejar(evento("GET", "/compras"), None)["body"])
+    assert len(compras) == 2
+
+    articulos = json.loads(handler.manejar(evento("GET", "/articulos"), None)["body"])
+    precios = {a["id"]: a["precioEstimado"] for a in articulos}
+    assert precios["art-leche"] == 2500
+    assert precios["art-huevo"] == 4000
+
+    sesion_final = json.loads(handler.manejar(evento("GET", "/sesion-compra"), None)["body"])
+    assert sesion_final == {"items": {}}

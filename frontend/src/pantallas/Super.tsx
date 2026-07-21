@@ -1,27 +1,32 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { actualizarItemSesionRemoto, obtenerSesionCompraRemota, terminarSesionCompraRemota } from "../api/cliente";
 import { agruparConsumoPorArticulo } from "../calculos/calculos";
-import type { ArticuloSuper, Movimiento } from "../calculos/tipos";
-import {
-  encolarSync,
-  guardarArticulo,
-  guardarMovimiento,
-  guardarRegistroCompra,
-  obtenerArticulos,
-  obtenerRegistrosCompra,
-} from "../almacenamiento/db";
-import { usuarioActual } from "../auth/sesion";
+import type { ArticuloSuper } from "../calculos/tipos";
+import { encolarSync, guardarArticulo, obtenerArticulos, obtenerRegistrosCompra } from "../almacenamiento/db";
 import { sincronizar } from "../sincronizacion/sync";
 import { formatoPesos, mesActualISO, pesosACentavos } from "../utilidades/formato";
+
+// Mientras "Modo comprando" está abierto, ambos celulares consultan la
+// sesión de compra en el backend cada POLL_MS — así, si Daya marca algo en
+// el pasillo de junto, a Mau se le actualiza casi al instante sin
+// necesitar WebSockets (con 2 usuarios, este polling es más que suficiente).
+const POLL_MS = 3000;
+
+interface EstadoItem {
+  comprado: boolean;
+  precio: string;
+}
 
 export function Super() {
   const [articulos, setArticulos] = useState<ArticuloSuper[]>([]);
   const [consumo, setConsumo] = useState<Record<string, { total: number; veces: number }>>({});
   const [cargando, setCargando] = useState(true);
   const [modoComprando, setModoComprando] = useState(false);
-  const [precios, setPrecios] = useState<Record<string, string>>({});
-  const [comprados, setComprados] = useState<Record<string, boolean>>({});
+  const [terminando, setTerminando] = useState(false);
+  const [estado, setEstado] = useState<Record<string, EstadoItem>>({});
   const [nombreNuevo, setNombreNuevo] = useState("");
   const [precioNuevo, setPrecioNuevo] = useState("");
+  const intervaloRef = useRef<number | null>(null);
 
   async function recargar() {
     const [listaArticulos, registros] = await Promise.all([obtenerArticulos(), obtenerRegistrosCompra()]);
@@ -34,6 +39,32 @@ export function Super() {
     recargar();
   }, []);
 
+  // Polling de la sesión en vivo mientras se está comprando.
+  useEffect(() => {
+    if (!modoComprando) return;
+
+    async function consultar() {
+      try {
+        const sesion = await obtenerSesionCompraRemota();
+        setEstado((actual) => {
+          const combinado = { ...actual };
+          for (const [articuloId, item] of Object.entries(sesion.items)) {
+            combinado[articuloId] = { comprado: item.comprado, precio: String(item.precio / 100) };
+          }
+          return combinado;
+        });
+      } catch {
+        // sin red — se sigue viendo el estado local, se reintenta en el próximo tick
+      }
+    }
+
+    consultar();
+    intervaloRef.current = window.setInterval(consultar, POLL_MS);
+    return () => {
+      if (intervaloRef.current) window.clearInterval(intervaloRef.current);
+    };
+  }, [modoComprando]);
+
   async function agregarArticulo() {
     if (!nombreNuevo.trim()) return;
     const articulo: ArticuloSuper = {
@@ -43,69 +74,51 @@ export function Super() {
       activo: true,
     };
     await guardarArticulo(articulo);
+    await encolarSync({ id: articulo.id, entidad: "articulo", payload: articulo });
+    void sincronizar();
     setNombreNuevo("");
     setPrecioNuevo("");
     await recargar();
   }
 
   function iniciarCompra() {
-    const inicial: Record<string, string> = {};
-    for (const articulo of articulos) inicial[articulo.id] = String(articulo.precioEstimado / 100);
-    setPrecios(inicial);
-    setComprados({});
+    const inicial: Record<string, EstadoItem> = {};
+    for (const articulo of articulos) {
+      inicial[articulo.id] = { comprado: false, precio: String(articulo.precioEstimado / 100) };
+    }
+    setEstado(inicial);
     setModoComprando(true);
   }
 
+  function actualizarItem(articulo: ArticuloSuper, cambios: Partial<EstadoItem>) {
+    const nuevo = { ...(estado[articulo.id] ?? { comprado: false, precio: "" }), ...cambios };
+    setEstado({ ...estado, [articulo.id]: nuevo });
+
+    // Optimista: se manda al toque, sin esperar. Si falla (sin red), el
+    // check ya se ve local y se reintenta en el próximo cambio o poll.
+    void actualizarItemSesionRemoto(articulo.id, {
+      comprado: nuevo.comprado,
+      precio: pesosACentavos(nuevo.precio),
+      nombre: articulo.nombre,
+    }).catch(() => {});
+  }
+
   async function terminarCompra() {
-    const fecha = new Date().toISOString().slice(0, 10);
-    const items = articulos.filter((a) => comprados[a.id]);
-    if (items.length === 0) {
-      setModoComprando(false);
-      return;
+    setTerminando(true);
+    try {
+      await terminarSesionCompraRemota();
+    } catch {
+      // sin red: no se pudo cerrar la sesión remota, pero no se pierde nada —
+      // los checks ya mandados quedan ahí para cuando alguien vuelva a entrar
     }
-
-    let total = 0;
-    for (const articulo of items) {
-      const precio = pesosACentavos(precios[articulo.id] ?? "0");
-      if (precio <= 0) continue;
-      total += precio;
-
-      await guardarRegistroCompra({
-        id: crypto.randomUUID(),
-        articuloId: articulo.id,
-        articuloNombre: articulo.nombre,
-        fecha,
-        precio,
-        cantidad: 1,
-      });
-      await guardarArticulo({ ...articulo, precioEstimado: precio });
-    }
-
-    if (total > 0) {
-      const movimiento: Movimiento = {
-        id: crypto.randomUUID(),
-        fecha,
-        tipo: "Egreso",
-        categoria: "Comida",
-        quien: usuarioActual() === "Daya" ? "Daya" : "Mau",
-        monto: total,
-        nota: `Súper (${items.length} artículos)`,
-        creadoPor: usuarioActual() ?? "desconocido",
-        creadoEn: new Date().toISOString(),
-      };
-      await guardarMovimiento(movimiento);
-      await encolarSync({ id: movimiento.id, entidad: "movimiento", payload: movimiento });
-      void sincronizar();
-    }
-
+    if (intervaloRef.current) window.clearInterval(intervaloRef.current);
     setModoComprando(false);
+    setTerminando(false);
+    void sincronizar();
     await recargar();
   }
 
-  const totalConsumoMes = useMemo(
-    () => Object.values(consumo).reduce((acc, c) => acc + c.total, 0),
-    [consumo],
-  );
+  const totalConsumoMes = useMemo(() => Object.values(consumo).reduce((acc, c) => acc + c.total, 0), [consumo]);
 
   if (cargando) {
     return (
@@ -120,31 +133,36 @@ export function Super() {
     return (
       <div className="pantalla pantalla-super">
         <h2 className="seccion-titulo">Comprando 🛒</h2>
-        <p className="ajustes-nota">Marca lo que vayas metiendo al carrito y ajusta el precio real.</p>
+        <p className="ajustes-nota">
+          Marca lo que vayas metiendo al carrito — se ve casi al instante en el celular del otro.
+        </p>
 
         <div className="lista-comprando">
-          {articulos.map((articulo) => (
-            <label className={comprados[articulo.id] ? "item-comprando marcado" : "item-comprando"} key={articulo.id}>
-              <input
-                type="checkbox"
-                checked={!!comprados[articulo.id]}
-                onChange={(e) => setComprados({ ...comprados, [articulo.id]: e.target.checked })}
-              />
-              <span className="item-comprando-nombre">{articulo.nombre}</span>
-              <input
-                className="entrada-nota entrada-corta"
-                type="text"
-                inputMode="decimal"
-                value={precios[articulo.id] ?? ""}
-                onChange={(e) => setPrecios({ ...precios, [articulo.id]: e.target.value })}
-              />
-            </label>
-          ))}
+          {articulos.map((articulo) => {
+            const item = estado[articulo.id] ?? { comprado: false, precio: "" };
+            return (
+              <label className={item.comprado ? "item-comprando marcado" : "item-comprando"} key={articulo.id}>
+                <input
+                  type="checkbox"
+                  checked={item.comprado}
+                  onChange={(e) => actualizarItem(articulo, { comprado: e.target.checked })}
+                />
+                <span className="item-comprando-nombre">{articulo.nombre}</span>
+                <input
+                  className="entrada-nota entrada-corta"
+                  type="text"
+                  inputMode="decimal"
+                  value={item.precio}
+                  onChange={(e) => actualizarItem(articulo, { precio: e.target.value })}
+                />
+              </label>
+            );
+          })}
           {articulos.length === 0 && <p className="sin-datos">Agrega artículos a tu lista primero.</p>}
         </div>
 
-        <button type="button" className="boton-guardar" onClick={terminarCompra}>
-          Terminar compra
+        <button type="button" className="boton-guardar" onClick={terminarCompra} disabled={terminando}>
+          {terminando ? "Cerrando..." : "Terminar compra"}
         </button>
         <button type="button" className="boton-secundario" onClick={() => setModoComprando(false)}>
           Cancelar
