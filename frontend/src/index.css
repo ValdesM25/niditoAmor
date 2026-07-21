@@ -1,20 +1,27 @@
 :root {
-  --color-primario: #b5566b;
-  --color-primario-fuerte: #97445a;
-  --color-primario-suave: rgba(181, 86, 107, 0.12);
-  --color-primario-suave-fuerte: rgba(181, 86, 107, 0.22);
+  /* Paleta cálida de tierra — barro, mostaza, nido — inspirada en el museo de
+     las aves (sin literalmente poner aves en la app). */
+  --color-primario: #a8542e;
+  --color-primario-fuerte: #8a4324;
+  --color-primario-suave: rgba(168, 84, 46, 0.14);
+  --color-primario-suave-fuerte: rgba(168, 84, 46, 0.24);
 
-  --color-fondo: #faf6f4;
-  --color-superficie: #ffffff;
-  --color-texto: #2a2426;
-  --color-texto-suave: #8b8185;
-  --color-borde: #ece3e0;
+  /* Acento secundario (mostaza) — para que no todo dependa del mismo color */
+  --color-acento: #c98a2c;
+  --color-acento-fuerte: #a86f20;
+  --color-acento-suave: rgba(201, 138, 44, 0.16);
+
+  --color-fondo: #f6efe0;
+  --color-superficie: #fffaf1;
+  --color-texto: #2f2318;
+  --color-texto-suave: #8a7a68;
+  --color-borde: #e8dcc8;
 
   /* Semánticos: estados (semáforos, alertas) Y tipo de movimiento */
-  --color-exito: #2e8b57;
-  --color-exito-bg: #e6f4ea;
-  --color-alerta: #d64545;
-  --color-alerta-bg: #fbeaea;
+  --color-exito: #3f8552;
+  --color-exito-bg: #e7f0e1;
+  --color-alerta: #b8392c;
+  --color-alerta-bg: #f7e6de;
 
   /* Ingreso = verde, Egreso = rojo, en cualquier lugar donde se distinga el tipo */
   --color-ingreso: var(--color-exito);
@@ -22,11 +29,11 @@
   --color-egreso: var(--color-alerta);
   --color-egreso-bg: var(--color-alerta-bg);
 
-  --color-neutro-bg: #f1ecea;
+  --color-neutro-bg: #efe6d3;
 
-  --sombra-sm: 0 1px 2px rgba(42, 36, 38, 0.05), 0 1px 1px rgba(42, 36, 38, 0.04);
-  --sombra: 0 10px 28px rgba(42, 36, 38, 0.09);
-  --sombra-flotante: 0 4px 16px rgba(42, 36, 38, 0.12);
+  --sombra-sm: 0 1px 2px rgba(47, 35, 24, 0.06), 0 1px 1px rgba(47, 35, 24, 0.05);
+  --sombra: 0 10px 28px rgba(47, 35, 24, 0.1);
+  --sombra-flotante: 0 4px 16px rgba(47, 35, 24, 0.14);
 
   --radio-sm: 8px;
   --radio-md: 10px;
@@ -48,23 +55,27 @@
 :root[data-theme="dark"] {
   color-scheme: dark;
 
-  --color-primario: #e2909d;
-  --color-primario-fuerte: #eda9b3;
-  --color-primario-suave: rgba(226, 144, 157, 0.16);
-  --color-primario-suave-fuerte: rgba(226, 144, 157, 0.26);
+  --color-primario: #d98a52;
+  --color-primario-fuerte: #e8a06c;
+  --color-primario-suave: rgba(217, 138, 82, 0.18);
+  --color-primario-suave-fuerte: rgba(217, 138, 82, 0.28);
 
-  --color-fondo: #181516;
-  --color-superficie: #221d1f;
-  --color-texto: #f3ecea;
-  --color-texto-suave: #a89ea1;
-  --color-borde: #362f31;
+  --color-acento: #e0ab4a;
+  --color-acento-fuerte: #eebd6a;
+  --color-acento-suave: rgba(224, 171, 74, 0.2);
 
-  --color-exito: #5cb37e;
-  --color-exito-bg: #1e2f24;
-  --color-alerta: #ff8a85;
-  --color-alerta-bg: #3a2222;
+  --color-fondo: #211a13;
+  --color-superficie: #2c2318;
+  --color-texto: #f3e9da;
+  --color-texto-suave: #b0a08a;
+  --color-borde: #453623;
 
-  --color-neutro-bg: #2b2527;
+  --color-exito: #6fbf72;
+  --color-exito-bg: #223821;
+  --color-alerta: #e2685a;
+  --color-alerta-bg: #3a241e;
+
+  --color-neutro-bg: #362c1e;
 
   --sombra-sm: 0 1px 2px rgba(0, 0, 0, 0.3);
   --sombra: 0 10px 28px rgba(0, 0, 0, 0.4);
