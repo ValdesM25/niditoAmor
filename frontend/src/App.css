@@ -683,7 +683,7 @@
 
 .barra {
   height: 100%;
-  background: var(--color-primario);
+  background: var(--color-acento);
   border-radius: var(--radio-pill);
   transition: width 0.25s ease;
 }
@@ -798,7 +798,7 @@
 
 .tarjeta-cajita-porcentaje {
   font-weight: 700;
-  color: var(--color-primario);
+  color: var(--color-acento-fuerte);
   font-variant-numeric: tabular-nums;
 }
 
