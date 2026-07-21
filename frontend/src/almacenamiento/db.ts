@@ -1,7 +1,7 @@
-import type { Cajita, Config, Congelado, Movimiento } from "../calculos/tipos";
+import type { ArticuloSuper, Cajita, Config, Congelado, Movimiento, RegistroCompra, Servicio } from "../calculos/tipos";
 
 const NOMBRE_DB = "nidito-amor";
-const VERSION_DB = 2;
+const VERSION_DB = 3;
 
 function abrirDB(): Promise<IDBDatabase> {
   return new Promise((resolve, reject) => {
@@ -19,6 +19,15 @@ function abrirDB(): Promise<IDBDatabase> {
       }
       if (!db.objectStoreNames.contains("cola_sync")) {
         db.createObjectStore("cola_sync", { keyPath: "id" });
+      }
+      if (!db.objectStoreNames.contains("servicios")) {
+        db.createObjectStore("servicios", { keyPath: "id" });
+      }
+      if (!db.objectStoreNames.contains("articulos_super")) {
+        db.createObjectStore("articulos_super", { keyPath: "id" });
+      }
+      if (!db.objectStoreNames.contains("registros_compra")) {
+        db.createObjectStore("registros_compra", { keyPath: "id" }).createIndex("articuloId", "articuloId");
       }
     };
     solicitud.onsuccess = () => resolve(solicitud.result);
@@ -121,4 +130,38 @@ export async function listarColaSync(): Promise<ItemPendiente[]> {
 
 export async function quitarDeColaSync(id: string): Promise<void> {
   await conTransaccion("cola_sync", "readwrite", (store) => store.delete(id));
+}
+
+// ---- Fase 6: servicios (calendario de pagos) y súper — local-first, sin sync todavía ----
+
+export async function guardarServicio(servicio: Servicio): Promise<void> {
+  await conTransaccion("servicios", "readwrite", (store) => store.put(servicio));
+}
+
+export async function obtenerServicios(): Promise<Servicio[]> {
+  return conTransaccion<Servicio[]>("servicios", "readonly", (store) => store.getAll());
+}
+
+export async function eliminarServicio(id: string): Promise<void> {
+  await conTransaccion("servicios", "readwrite", (store) => store.delete(id));
+}
+
+export async function guardarArticulo(articulo: ArticuloSuper): Promise<void> {
+  await conTransaccion("articulos_super", "readwrite", (store) => store.put(articulo));
+}
+
+export async function obtenerArticulos(): Promise<ArticuloSuper[]> {
+  return conTransaccion<ArticuloSuper[]>("articulos_super", "readonly", (store) => store.getAll());
+}
+
+export async function eliminarArticulo(id: string): Promise<void> {
+  await conTransaccion("articulos_super", "readwrite", (store) => store.delete(id));
+}
+
+export async function guardarRegistroCompra(registro: RegistroCompra): Promise<void> {
+  await conTransaccion("registros_compra", "readwrite", (store) => store.put(registro));
+}
+
+export async function obtenerRegistrosCompra(): Promise<RegistroCompra[]> {
+  return conTransaccion<RegistroCompra[]>("registros_compra", "readonly", (store) => store.getAll());
 }

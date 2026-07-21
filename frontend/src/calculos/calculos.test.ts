@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  agruparConsumoPorArticulo,
   calcularAportePorPersona,
   calcularAvanceCajita,
   calcularBalance,
@@ -17,7 +18,7 @@ import {
   sumarMontoPorCategoria,
   sumarMontoPorTipo,
 } from "./calculos";
-import type { Config, Congelado, Movimiento } from "./tipos";
+import type { Config, Congelado, Movimiento, RegistroCompra } from "./tipos";
 
 const configBase: Config = {
   ingresoMau: 12000,
@@ -230,5 +231,35 @@ describe("calcularAportePorPersona", () => {
     // Mau puso 5000 + 1000*0.6316, Daya puso 2000 + 1000*0.3684
     expect(mau.real).toBeCloseTo(5631.58, 1);
     expect(daya.real).toBeCloseTo(2368.42, 1);
+  });
+});
+
+describe("agruparConsumoPorArticulo", () => {
+  function registro(parcial: Partial<RegistroCompra>): RegistroCompra {
+    return {
+      id: crypto.randomUUID(),
+      articuloId: "1",
+      articuloNombre: "Leche",
+      fecha: "2026-07-05",
+      precio: 2500,
+      cantidad: 1,
+      ...parcial,
+    };
+  }
+
+  it("suma el total y cuenta las veces que se compró cada artículo en el mes", () => {
+    const registros = [
+      registro({ articuloNombre: "Leche", precio: 2500, fecha: "2026-07-05" }),
+      registro({ articuloNombre: "Leche", precio: 2600, fecha: "2026-07-15" }),
+      registro({ articuloNombre: "Huevo", precio: 4000, cantidad: 2, fecha: "2026-07-10" }),
+    ];
+    const resultado = agruparConsumoPorArticulo(registros, "2026-07");
+    expect(resultado["Leche"]).toEqual({ total: 5100, veces: 2 });
+    expect(resultado["Huevo"]).toEqual({ total: 8000, veces: 1 });
+  });
+
+  it("ignora compras de otros meses", () => {
+    const registros = [registro({ fecha: "2026-06-01" })];
+    expect(agruparConsumoPorArticulo(registros, "2026-07")).toEqual({});
   });
 });

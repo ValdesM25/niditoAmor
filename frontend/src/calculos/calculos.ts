@@ -1,4 +1,4 @@
-import type { Config, Congelado, Movimiento, TipoMovimiento } from "./tipos";
+import type { Config, Congelado, Movimiento, RegistroCompra, TipoMovimiento } from "./tipos";
 
 // Módulo puro: sin dependencias de AWS ni de UI, para poder ajustar fórmulas fácil.
 // Todas las fórmulas replican las de la hoja de Excel "plan_mudanza_mau_daya.xlsx".
@@ -169,4 +169,23 @@ export function calcularAportePorPersona(
     mau: { esperado: totalEgresos * pctMau, real: realMau },
     daya: { esperado: totalEgresos * pctDaya, real: realDaya },
   };
+}
+
+export interface ConsumoArticulo {
+  total: number;
+  veces: number;
+}
+
+// Fase 6 — cuánto se gastó de cada artículo del súper en un mes dado, y
+// cuántas veces se compró. Sirve para ver patrones de consumo mes a mes.
+export function agruparConsumoPorArticulo(registros: RegistroCompra[], mes: string): Record<string, ConsumoArticulo> {
+  const resultado: Record<string, ConsumoArticulo> = {};
+  for (const registro of registros) {
+    if (obtenerMesISO(registro.fecha) !== mes) continue;
+    const actual = resultado[registro.articuloNombre] ?? { total: 0, veces: 0 };
+    actual.total += registro.precio * registro.cantidad;
+    actual.veces += 1;
+    resultado[registro.articuloNombre] = actual;
+  }
+  return resultado;
 }

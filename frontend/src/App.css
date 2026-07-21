@@ -843,3 +843,58 @@
   padding: 12px;
   font-size: 14px;
 }
+
+/* ---- Pantalla Súper ---- */
+
+.pantalla-super .boton-guardar {
+  margin-bottom: 16px;
+}
+
+.lista-super {
+  margin-bottom: 16px;
+}
+
+.valor-articulo {
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  color: var(--color-texto);
+}
+
+.lista-comprando {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-bottom: 16px;
+}
+
+.item-comprando {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px;
+  background: var(--color-superficie);
+  border-radius: var(--radio-md);
+  box-shadow: var(--sombra-sm);
+}
+
+.item-comprando input[type="checkbox"] {
+  width: 20px;
+  height: 20px;
+  flex-shrink: 0;
+  accent-color: var(--color-primario);
+}
+
+.item-comprando-nombre {
+  flex: 1;
+  font-weight: 600;
+  font-size: 14px;
+}
+
+.item-comprando.marcado {
+  background: var(--color-primario-suave);
+}
+
+.item-comprando .entrada-nota {
+  margin-bottom: 0;
+  width: 90px;
+}

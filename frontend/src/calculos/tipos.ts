@@ -64,3 +64,29 @@ export interface Config {
   metasCajitas: Record<Cajita, number>;
   semanasParaMudanza: number;
 }
+
+// ---- Fase 6: calendario de servicios + lista del súper (local-first, sin sync todavía) ----
+
+export interface Servicio {
+  id: string;
+  nombre: string;
+  categoria: CategoriaEgreso;
+  montoEstimado: number; // centavos
+  diaDePago: number; // 1-31
+}
+
+export interface ArticuloSuper {
+  id: string;
+  nombre: string;
+  precioEstimado: number; // centavos — se actualiza solo con la última compra real
+  activo: boolean;
+}
+
+export interface RegistroCompra {
+  id: string;
+  articuloId: string;
+  articuloNombre: string;
+  fecha: string; // ISO
+  precio: number; // centavos, precio real pagado
+  cantidad: number;
+}
