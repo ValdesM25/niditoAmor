@@ -1,3 +1,4 @@
+import { REGLAS_DE_AHORRO } from "./tipos";
 import type { Config, Congelado, Movimiento, RegistroCompra, TipoMovimiento } from "./tipos";
 
 // Módulo puro: sin dependencias de AWS ni de UI, para poder ajustar fórmulas fácil.
@@ -104,6 +105,13 @@ export function calcularRitmoSemanalCajita(meta: number, ahorrado: number, seman
   return (meta - ahorrado) / semanasParaMudanza;
 }
 
+// Semanas que faltan para juntar una cajita: las de su propia fecha o, si no
+// tiene, las que pusieron para la mudanza.
+export function semanasParaCajita(para: string | null | undefined, hoy: string, semanasParaMudanza: number): number {
+  if (!para) return semanasParaMudanza;
+  return Math.max(0, Date.parse(para) - Date.parse(hoy)) / (1000 * 60 * 60 * 24 * 7);
+}
+
 export function sumarMontoPorTipo(movimientos: Movimiento[], tipo: TipoMovimiento): number {
   return movimientos.filter((mov) => mov.tipo === tipo).reduce((acc, mov) => acc + mov.monto, 0);
 }
@@ -188,4 +196,41 @@ export function agruparConsumoPorArticulo(registros: RegistroCompra[], mes: stri
     resultado[registro.articuloNombre] = actual;
   }
   return resultado;
+}
+
+export interface Disponible {
+  presupuesto: number; // lo que el plan destina a gastar, ya sin el ahorro
+  gastado: number;
+  restante: number;
+  diasRestantes: number; // contando hoy
+  porDia: number;
+}
+
+// Cuánto les queda por gastar en el mes de `hoy` ("YYYY-MM-DD") respetando el
+// plan: los porcentajes de ahorro no son categorías de egreso y quedan fuera.
+export function calcularDisponible(movimientos: Movimiento[], config: Config, hoy: string): Disponible {
+  const ingresoTotal = config.ingresoMau + config.ingresoDaya;
+  const presupuesto = Object.entries(config.reglaPresupuesto)
+    .filter(([categoria]) => !REGLAS_DE_AHORRO.includes(categoria))
+    .reduce((acc, [, porcentaje]) => acc + calcularPresupuestoCategoria(porcentaje, ingresoTotal), 0);
+  const gastado = Object.values(sumarEgresosPorCategoria(movimientos, obtenerMesISO(hoy))).reduce((a, b) => a + b, 0);
+  const [anio, mes, dia] = hoy.split("-").map(Number);
+  const diasRestantes = new Date(anio, mes, 0).getDate() - dia + 1;
+  const restante = presupuesto - gastado;
+  return { presupuesto, gastado, restante, diasRestantes, porDia: Math.max(0, restante) / diasRestantes };
+}
+
+export interface Balanza {
+  puso: "Mau" | "Daya"; // quién ha puesto de más
+  deMas: number;
+}
+
+// Cuánto ha puesto de más alguno frente a lo que le toca por su ingreso.
+// null si no hay ingresos configurados o no hay gastos en el mes.
+export function calcularBalanza(movimientos: Movimiento[], config: Config, mes: string): Balanza | null {
+  const { mau } = calcularAportePorPersona(movimientos, config, mes);
+  const hayGastos = movimientos.some((mov) => mov.tipo === "Egreso" && obtenerMesISO(mov.fecha) === mes);
+  if (!hayGastos || config.ingresoMau + config.ingresoDaya <= 0) return null;
+  const diferencia = Math.round(mau.real - mau.esperado);
+  return { puso: diferencia >= 0 ? "Mau" : "Daya", deMas: Math.abs(diferencia) };
 }

@@ -6,12 +6,20 @@ from aws_cdk import aws_apigatewayv2_authorizers as authorizers
 from aws_cdk import aws_apigatewayv2_integrations as integrations
 from aws_cdk import aws_cognito as cognito
 from aws_cdk import aws_dynamodb as dynamodb
+from aws_cdk import aws_events as events
+from aws_cdk import aws_events_targets as targets
 from aws_cdk import aws_iam as iam
 from aws_cdk import aws_lambda as _lambda
+from aws_cdk import aws_s3 as s3
 from constructs import Construct
 
 DIRECTORIO_INFRA = Path(__file__).parent
 DIRECTORIO_BACKEND = DIRECTORIO_INFRA.parent / "backend" / "src"
+DIRECTORIO_AVISOS = DIRECTORIO_INFRA.parent / "backend" / "avisos"
+
+# Donde se guardan las llaves con las que se firman los avisos. Se crean solas
+# la primera vez que alguien los activa.
+PARAMETRO_LLAVES_AVISOS = "/nidito-amor/llaves-avisos"
 
 # Dominios permitidos por CORS: producción (Vercel) + servidor local de desarrollo.
 ORIGENES_PERMITIDOS = ["https://nidito.mauvaldes.dev", "http://localhost:5173"]
@@ -63,6 +71,42 @@ class NiditoStack(Stack):
             prevent_user_existence_errors=True,
         )
 
+        # ---------- S3: fotos de tickets, cajitas y deseos ----------
+        # Privado por completo: las fotos entran y salen solo por la API.
+        bucket_fotos = s3.Bucket(
+            self,
+            "BucketFotos",
+            block_public_access=s3.BlockPublicAccess.BLOCK_ALL,
+            encryption=s3.BucketEncryption.S3_MANAGED,
+            enforce_ssl=True,
+            removal_policy=RemovalPolicy.RETAIN,
+        )
+
+        # ---------- Lambda de avisos: la única en Node, ver backend/avisos ----------
+        funcion_avisos = _lambda.Function(
+            self,
+            "FuncionAvisos",
+            runtime=_lambda.Runtime.NODEJS_22_X,
+            handler="index.manejar",
+            code=_lambda.Code.from_asset(str(DIRECTORIO_AVISOS), exclude=["*.test.mjs"]),
+            timeout=Duration.seconds(20),
+            memory_size=256,
+            environment={
+                "TABLA_NOMBRE": tabla.table_name,
+                "PARAMETRO_LLAVES": PARAMETRO_LLAVES_AVISOS,
+                "CONTACTO": ORIGENES_PERMITIDOS[0],
+            },
+        )
+        tabla.grant(funcion_avisos, "dynamodb:DeleteItem")
+        funcion_avisos.add_to_role_policy(
+            iam.PolicyStatement(
+                actions=["ssm:GetParameter", "ssm:PutParameter"],
+                resources=[
+                    self.format_arn(service="ssm", resource="parameter", resource_name=PARAMETRO_LLAVES_AVISOS[1:])
+                ],
+            )
+        )
+
         # ---------- Lambda: un solo handler con router interno (ver backend/src/handler.py) ----------
         funcion_api = _lambda.Function(
             self,
@@ -70,11 +114,31 @@ class NiditoStack(Stack):
             runtime=_lambda.Runtime.PYTHON_3_12,
             handler="handler.manejar",
             code=_lambda.Code.from_asset(str(DIRECTORIO_BACKEND)),
-            timeout=Duration.seconds(10),
+            timeout=Duration.seconds(20),  # leer un ticket tarda unos segundos
             memory_size=256,
-            environment={"TABLA_NOMBRE": tabla.table_name},
+            environment={
+                "TABLA_NOMBRE": tabla.table_name,
+                "BUCKET_FOTOS": bucket_fotos.bucket_name,
+                "FUNCION_AVISOS": funcion_avisos.function_name,
+            },
         )
         tabla.grant_read_write_data(funcion_api)
+        bucket_fotos.grant_read_write(funcion_api)
+        funcion_avisos.grant_invoke(funcion_api)
+        # Textract no maneja permisos por recurso: solo acepta "*".
+        funcion_api.add_to_role_policy(iam.PolicyStatement(actions=["textract:AnalyzeExpense"], resources=["*"]))
+
+        # Cada día a las 9:00 am del centro de México (UTC-6 todo el año).
+        events.Rule(
+            self,
+            "TareaDiaria",
+            schedule=events.Schedule.cron(minute="0", hour="15"),
+            targets=[
+                targets.LambdaFunction(
+                    funcion_api, event=events.RuleTargetInput.from_object({"tarea": "diaria"}), retry_attempts=0
+                )
+            ],
+        )
 
         # ---------- API Gateway HTTP API con autorizador JWT de Cognito ----------
         autorizador = authorizers.HttpJwtAuthorizer(
@@ -99,7 +163,9 @@ class NiditoStack(Stack):
             (apigwv2.HttpMethod.POST, "/movimientos"),
             (apigwv2.HttpMethod.GET, "/movimientos"),
             (apigwv2.HttpMethod.DELETE, "/movimientos/{id}"),
+            (apigwv2.HttpMethod.PUT, "/movimientos/{id}/reaccion"),
             (apigwv2.HttpMethod.POST, "/congelados"),
+            (apigwv2.HttpMethod.DELETE, "/congelados/{id}"),
             (apigwv2.HttpMethod.GET, "/congelados"),
             (apigwv2.HttpMethod.GET, "/resumen"),
             (apigwv2.HttpMethod.GET, "/config"),
@@ -115,6 +181,15 @@ class NiditoStack(Stack):
             (apigwv2.HttpMethod.GET, "/sesion-compra"),
             (apigwv2.HttpMethod.PUT, "/sesion-compra/items/{articuloId}"),
             (apigwv2.HttpMethod.POST, "/sesion-compra/terminar"),
+            (apigwv2.HttpMethod.POST, "/deseos"),
+            (apigwv2.HttpMethod.GET, "/deseos"),
+            (apigwv2.HttpMethod.DELETE, "/deseos/{id}"),
+            (apigwv2.HttpMethod.PUT, "/fotos/{id}"),
+            (apigwv2.HttpMethod.GET, "/fotos/{id}"),
+            (apigwv2.HttpMethod.POST, "/tickets/leer"),
+            (apigwv2.HttpMethod.GET, "/avisos/llave"),
+            (apigwv2.HttpMethod.POST, "/avisos/suscripcion"),
+            (apigwv2.HttpMethod.DELETE, "/avisos/suscripcion"),
         ]
         for metodo, ruta in rutas:
             api.add_routes(path=ruta, methods=[metodo], integration=integracion, authorizer=autorizador)

@@ -43,6 +43,11 @@ export function usuarioActual(): string | null {
   return leerSesion()?.usuario ?? null;
 }
 
+// Cognito no distingue mayúsculas en el usuario, así que aquí tampoco.
+export function personaLogueada(): "Mau" | "Daya" {
+  return usuarioActual()?.toLowerCase() === "daya" ? "Daya" : "Mau";
+}
+
 export async function iniciarSesion(usuario: string, contrasena: string): Promise<void> {
   const resultado = await iniciarSesionCognito(usuario, contrasena);
   if (!resultado.RefreshToken) {

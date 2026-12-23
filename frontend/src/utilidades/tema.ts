@@ -10,9 +10,3 @@ export function aplicarTema(tema: Tema): void {
   document.documentElement.setAttribute("data-theme", tema);
   localStorage.setItem(CLAVE_TEMA, tema);
 }
-
-export function alternarTema(): Tema {
-  const nuevo: Tema = obtenerTema() === "dark" ? "light" : "dark";
-  aplicarTema(nuevo);
-  return nuevo;
-}

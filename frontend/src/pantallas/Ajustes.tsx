@@ -1,185 +1,221 @@
-import { useEffect, useState } from "react";
-import { exportarCsvRemoto, guardarConfigRemota } from "../api/cliente";
-import { guardarConfig, obtenerConfig } from "../almacenamiento/db";
-import type { Cajita, Config } from "../calculos/tipos";
-import { centavosAPesos, pesosACentavos } from "../utilidades/formato";
+import { useState } from "react";
+import { hayPendiente } from "../almacenamiento/db";
+import { exportarCsvRemoto } from "../api/cliente";
+import { REGLAS_DE_AHORRO } from "../calculos/tipos";
+import type { Config } from "../calculos/tipos";
+import { AjustesAvisos } from "../componentes/AjustesAvisos";
+import type { Avisar } from "../componentes/Aviso";
+import { Encabezado } from "../componentes/Encabezado";
+import { Icono } from "../componentes/Icono";
+import { Selector } from "../componentes/Selector";
+import { cambiarConfig } from "../datos/acciones";
+import { sincronizar } from "../sincronizacion/sync";
+import { estiloDe } from "../utilidades/categorias";
+import { centavosAPesos, fechaLocalISO, pesosACentavos } from "../utilidades/formato";
+import type { Hoja } from "../utilidades/navegacion";
+import { aplicarTema, obtenerTema } from "../utilidades/tema";
+import type { Tema } from "../utilidades/tema";
 
-// Nombres de categorías más largos que no caben en una sola línea junto al %.
-const ETIQUETAS_REGLA: Record<string, string> = {
-  "Ahorro/patrimonio": "Ahorro / patrimonio",
+const NOMBRE_AHORRO: Record<string, string> = {
+  "Ahorro/patrimonio": "Ahorro",
   "Fondo de emergencia": "Fondo de emergencia",
-  "Personal/Imprevistos": "Personal / imprevistos",
 };
 
-export function Ajustes() {
-  const [ingresoMau, setIngresoMau] = useState("");
-  const [ingresoDaya, setIngresoDaya] = useState("");
-  const [reglaPresupuesto, setReglaPresupuesto] = useState<Record<string, string>>({});
-  const [metasCajitas, setMetasCajitas] = useState<Record<string, string>>({});
-  const [semanasParaMudanza, setSemanasParaMudanza] = useState("");
-  const [cargando, setCargando] = useState(true);
+interface Props {
+  config: Config;
+  abrir: (hoja: Hoja) => void;
+  alRegresar: () => void;
+  alSalir: () => void;
+  avisar: Avisar;
+}
+
+export function Ajustes({ config, abrir, alRegresar, alSalir, avisar }: Props) {
+  const [tema, setTema] = useState(obtenerTema);
+  // Solo lo que se ha tocado: lo demás se lee de la config, que puede cambiar
+  // mientras tanto (el otro celular, o al editar una categoría desde aquí).
+  const [ingresos, setIngresos] = useState<{ mau?: string; daya?: string }>({});
+  const [porcentajes, setPorcentajes] = useState<Record<string, string>>({});
+  const [semanas, setSemanas] = useState<string | null>(null);
   const [guardando, setGuardando] = useState(false);
   const [exportando, setExportando] = useState(false);
-  const [mensaje, setMensaje] = useState<string | null>(null);
 
-  useEffect(() => {
-    obtenerConfig().then((config) => {
-      setIngresoMau(String(centavosAPesos(config.ingresoMau)));
-      setIngresoDaya(String(centavosAPesos(config.ingresoDaya)));
-      setReglaPresupuesto(
-        Object.fromEntries(Object.entries(config.reglaPresupuesto).map(([cat, pct]) => [cat, String(pct)])),
-      );
-      setMetasCajitas(
-        Object.fromEntries(Object.entries(config.metasCajitas).map(([caj, monto]) => [caj, String(centavosAPesos(monto))])),
-      );
-      setSemanasParaMudanza(String(config.semanasParaMudanza));
-      setCargando(false);
-    });
-  }, []);
-
-  const sumaPorcentajes = Object.values(reglaPresupuesto).reduce((acc, v) => acc + (Number(v) || 0), 0);
-
-  function construirConfig(): Config {
-    return {
-      ingresoMau: pesosACentavos(ingresoMau),
-      ingresoDaya: pesosACentavos(ingresoDaya),
-      reglaPresupuesto: Object.fromEntries(
-        Object.entries(reglaPresupuesto).map(([cat, pct]) => [cat, Number(pct) || 0]),
-      ),
-      metasCajitas: Object.fromEntries(
-        Object.entries(metasCajitas).map(([caj, monto]) => [caj, pesosACentavos(monto)]),
-      ) as Record<Cajita, number>,
-      semanasParaMudanza: Number(semanasParaMudanza) || 0,
-    };
-  }
+  const activas = config.categorias.filter((categoria) => categoria.activa);
+  const archivadas = config.categorias.filter((categoria) => !categoria.activa);
+  const reglas = [...activas.map((categoria) => categoria.id), ...REGLAS_DE_AHORRO];
+  const porcentajeDe = (id: string) => porcentajes[id] ?? String(config.reglaPresupuesto[id] ?? 0);
+  const suma = reglas.reduce((acc, id) => acc + (Number(porcentajeDe(id)) || 0), 0);
+  const hayCambios = semanas !== null || Object.keys(ingresos).length > 0 || Object.keys(porcentajes).length > 0;
 
   async function guardar() {
     setGuardando(true);
-    setMensaje(null);
-    const config = construirConfig();
-
-    // Local siempre funciona (offline-first); el remoto es best-effort — si
-    // no hay red ahora, se intentará de nuevo la próxima vez que se guarde.
-    await guardarConfig(config);
     try {
-      await guardarConfigRemota(config);
-      setMensaje("Guardado y sincronizado.");
+      await cambiarConfig((actual) => ({
+        ...actual,
+        ingresoMau: ingresos.mau === undefined ? actual.ingresoMau : pesosACentavos(ingresos.mau),
+        ingresoDaya: ingresos.daya === undefined ? actual.ingresoDaya : pesosACentavos(ingresos.daya),
+        reglaPresupuesto: {
+          ...actual.reglaPresupuesto,
+          ...Object.fromEntries(Object.entries(porcentajes).map(([id, pct]) => [id, Number(pct) || 0])),
+        },
+        semanasParaMudanza: semanas === null ? actual.semanasParaMudanza : Number(semanas) || 0,
+      }));
+      await sincronizar();
+      setIngresos({});
+      setPorcentajes({});
+      setSemanas(null);
+      avisar((await hayPendiente("config")) ? "Guardado aquí. Se sincroniza al volver la red." : "Guardado y sincronizado.");
     } catch {
-      setMensaje("Guardado en este celular. Sin conexión para sincronizar todavía.");
+      avisar("No se pudo guardar. Intenta de nuevo.");
     } finally {
       setGuardando(false);
-      setTimeout(() => setMensaje(null), 3000);
     }
+  }
+
+  async function recuperar(id: string, nombre: string) {
+    await cambiarConfig((actual) => ({
+      ...actual,
+      categorias: actual.categorias.map((c) => (c.id === id ? { ...c, activa: true } : c)),
+      reglaPresupuesto: { ...actual.reglaPresupuesto, [id]: 0 },
+    }));
+    avisar(`${nombre} está de vuelta`);
   }
 
   async function exportarCsv() {
     setExportando(true);
-    setMensaje(null);
     try {
       const csv = await exportarCsvRemoto();
       const blob = new Blob([csv], { type: "text/csv;charset=utf-8" });
       const url = URL.createObjectURL(blob);
       const enlace = document.createElement("a");
       enlace.href = url;
-      enlace.download = `nidito-movimientos-${new Date().toISOString().slice(0, 10)}.csv`;
+      enlace.download = `nidito-movimientos-${fechaLocalISO()}.csv`;
       enlace.click();
       URL.revokeObjectURL(url);
     } catch {
-      setMensaje("No se pudo exportar — revisa tu conexión.");
+      avisar("No se pudo exportar. Revisa tu conexión.");
     } finally {
       setExportando(false);
     }
   }
 
-  if (cargando) {
-    return (
-      <div className="pantalla pantalla-ajustes pantalla-cargando">
-        <div className="girador" aria-hidden="true" />
-        <p>Cargando...</p>
-      </div>
-    );
-  }
+  const campoPorcentaje = (id: string, nombre: string) => (
+    <input
+      className="campo"
+      inputMode="decimal"
+      aria-label={`Porcentaje de ${nombre}`}
+      value={porcentajeDe(id)}
+      onChange={(evento) => setPorcentajes({ ...porcentajes, [id]: evento.target.value })}
+    />
+  );
 
   return (
-    <div className="pantalla pantalla-ajustes">
-      <h2 className="seccion-titulo">Ingresos mensuales</h2>
-      <p className="ajustes-nota">De aquí sale el reparto proporcional de gastos entre Mau y Daya.</p>
-      <div className="grid-2col">
-        <label className="campo-ajuste">
-          <span className="etiqueta">Mau</span>
+    <>
+      <Encabezado titulo="Ajustes" alRegresar={alRegresar} />
+
+      <div className="fila-quien">
+        <span>Tema</span>
+        <Selector<Tema>
+          etiqueta="Tema"
+          opciones={["light", "dark"]}
+          textos={{ light: "Claro", dark: "Oscuro" }}
+          valor={tema}
+          alCambiar={(nuevo) => {
+            aplicarTema(nuevo);
+            setTema(nuevo);
+          }}
+        />
+      </div>
+
+      <AjustesAvisos avisar={avisar} />
+
+      <section className="bloque">
+        <h2>Lo que ganan al mes</h2>
+        <p className="ayuda">Con esto se calcula cuánto le toca poner a cada quien.</p>
+        <label className="fila-ajuste">
+          <span>Mau</span>
           <input
-            className="entrada-nota"
-            type="text"
+            className="campo"
             inputMode="decimal"
-            value={ingresoMau}
-            onChange={(e) => setIngresoMau(e.target.value)}
+            value={ingresos.mau ?? centavosAPesos(config.ingresoMau)}
+            onChange={(evento) => setIngresos({ ...ingresos, mau: evento.target.value })}
           />
         </label>
-        <label className="campo-ajuste">
-          <span className="etiqueta">Daya</span>
+        <label className="fila-ajuste">
+          <span>Daya</span>
           <input
-            className="entrada-nota"
-            type="text"
+            className="campo"
             inputMode="decimal"
-            value={ingresoDaya}
-            onChange={(e) => setIngresoDaya(e.target.value)}
+            value={ingresos.daya ?? centavosAPesos(config.ingresoDaya)}
+            onChange={(evento) => setIngresos({ ...ingresos, daya: evento.target.value })}
           />
         </label>
-      </div>
+      </section>
 
-      <h2 className="seccion-titulo">Regla de presupuesto (%)</h2>
-      <p className={sumaPorcentajes === 100 ? "ajustes-nota" : "ajustes-nota ajustes-advertencia"}>
-        Suma actual: {sumaPorcentajes}% {sumaPorcentajes !== 100 && "— debería sumar 100%"}
-      </p>
-      <div className="lista-ajustes">
-        {Object.entries(reglaPresupuesto).map(([categoria, porcentaje]) => (
-          <label className="campo-ajuste-fila" key={categoria}>
-            <span className="etiqueta">{ETIQUETAS_REGLA[categoria] ?? categoria}</span>
-            <input
-              className="entrada-nota entrada-corta"
-              type="text"
-              inputMode="decimal"
-              value={porcentaje}
-              onChange={(e) => setReglaPresupuesto({ ...reglaPresupuesto, [categoria]: e.target.value })}
-            />
-          </label>
+      <section className="bloque">
+        <h2>Categorías y cómo se reparte (%)</h2>
+        <p className={suma === 100 ? "ayuda" : "ayuda excedido"}>
+          {suma === 100 ? "Suma 100%, perfecto." : `Suma ${suma}% y debería sumar 100%.`} Toca una para cambiarle el
+          nombre, el ícono o el color.
+        </p>
+        {activas.map(({ id, nombre }) => {
+          const estilo = estiloDe(id);
+          return (
+            <div className="fila-ajuste" key={id}>
+              <button type="button" className="fila-categoria-ajuste" onClick={() => abrir({ tipo: "categoria", id })}>
+                <span className="insignia" style={{ background: estilo.color }}>
+                  <Icono nombre={estilo.icono} tamano={20} />
+                </span>
+                {nombre}
+              </button>
+              {campoPorcentaje(id, nombre)}
+            </div>
+          );
+        })}
+        {REGLAS_DE_AHORRO.map((id) => (
+          <div className="fila-ajuste" key={id}>
+            <span>{NOMBRE_AHORRO[id]}</span>
+            {campoPorcentaje(id, NOMBRE_AHORRO[id])}
+          </div>
         ))}
-      </div>
-
-      <h2 className="seccion-titulo">Metas de cajitas</h2>
-      <div className="lista-ajustes">
-        {Object.entries(metasCajitas).map(([cajita, monto]) => (
-          <label className="campo-ajuste-fila" key={cajita}>
-            <span className="etiqueta">{cajita}</span>
-            <input
-              className="entrada-nota entrada-corta"
-              type="text"
-              inputMode="decimal"
-              value={monto}
-              onChange={(e) => setMetasCajitas({ ...metasCajitas, [cajita]: e.target.value })}
-            />
-          </label>
+        <button type="button" className="boton-agregar" onClick={() => abrir({ tipo: "categoria" })}>
+          <Icono nombre="mas" /> Nueva categoría
+        </button>
+        {archivadas.map(({ id, nombre }) => (
+          <div className="fila-ajuste" key={id}>
+            <span className="ayuda">{nombre} (archivada)</span>
+            <button type="button" className="boton-texto" onClick={() => void recuperar(id, nombre)}>
+              Recuperar
+            </button>
+          </div>
         ))}
-      </div>
+      </section>
 
-      <h2 className="seccion-titulo">Semanas para la mudanza</h2>
-      <input
-        className="entrada-nota"
-        type="text"
-        inputMode="numeric"
-        value={semanasParaMudanza}
-        onChange={(e) => setSemanasParaMudanza(e.target.value)}
-      />
+      <section className="bloque">
+        <h2>Mudanza</h2>
+        <label className="fila-ajuste">
+          <span>Semanas que faltan</span>
+          <input
+            className="campo"
+            inputMode="numeric"
+            value={semanas ?? config.semanasParaMudanza}
+            onChange={(evento) => setSemanas(evento.target.value)}
+          />
+        </label>
+        <p className="ayuda">Es para las cajitas que no tienen fecha propia. Las metas se cambian en la pestaña Metas.</p>
+      </section>
 
-      <button type="button" className="boton-guardar" onClick={guardar} disabled={guardando}>
-        {guardando ? "Guardando..." : "Guardar"}
+      <button type="button" className="boton-principal" onClick={guardar} disabled={guardando || !hayCambios}>
+        {guardando ? "Guardando..." : "Guardar cambios"}
       </button>
 
-      <button type="button" className="boton-secundario" onClick={exportarCsv} disabled={exportando}>
-        {exportando ? "Exportando..." : "Exportar CSV"}
-      </button>
-
-      {mensaje && <p className="ajustes-mensaje">{mensaje}</p>}
-    </div>
+      <div className="fila-detalles">
+        <button type="button" className="boton-secundario" onClick={exportarCsv} disabled={exportando}>
+          {exportando ? "Exportando..." : "Exportar CSV"}
+        </button>
+        <button type="button" className="boton-secundario" onClick={alSalir}>
+          Cerrar sesión
+        </button>
+      </div>
+    </>
   );
 }

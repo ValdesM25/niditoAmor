@@ -10,11 +10,14 @@ from moto import mock_aws
 sys.path.insert(0, str(Path(__file__).parent.parent / "src"))
 
 TABLA_NOMBRE = "nidito-amor-test"
+BUCKET_FOTOS = "nidito-amor-fotos-test"
 
 
 @pytest.fixture
 def entorno_dynamo(monkeypatch):
     monkeypatch.setenv("TABLA_NOMBRE", TABLA_NOMBRE)
+    monkeypatch.setenv("BUCKET_FOTOS", BUCKET_FOTOS)
+    monkeypatch.setenv("FUNCION_AVISOS", "avisos-test")
     # En Lambda, AWS_REGION lo pone el runtime solo. Localmente lo toma del
     # ~/.aws/config de quien lo corra — pero en CI no hay ninguno de los dos,
     # así que hay que fijarlo a mano para que los tests no dependan de eso.
@@ -36,7 +39,8 @@ def entorno_dynamo(monkeypatch):
 
         # almacenamiento.py crea el recurso boto3 en tiempo de import, así que
         # hay que (re)importar los módulos DESPUÉS de activar el mock de AWS.
-        for nombre in ("almacenamiento", "handler", "calculos"):
+        boto3.client("s3").create_bucket(Bucket=BUCKET_FOTOS)
+        for nombre in ("almacenamiento", "avisos", "fotos", "recibos", "handler", "calculos"):
             sys.modules.pop(nombre, None)
         import handler as handler_modulo
 
@@ -338,3 +342,61 @@ def test_sesion_de_compra_en_vivo(entorno_dynamo):
 
     sesion_final = json.loads(handler.manejar(evento("GET", "/sesion-compra"), None)["body"])
     assert sesion_final == {"items": {}}
+
+
+def _comprar_leche(handler):
+    handler.manejar(
+        evento(
+            "PUT",
+            "/sesion-compra/items/{articuloId}",
+            {"comprado": True, "precio": 2500, "nombre": "Leche"},
+            path_params={"articuloId": "art-leche"},
+        ),
+        None,
+    )
+
+
+def test_terminar_compra_usa_la_fecha_del_celular(entorno_dynamo):
+    handler = entorno_dynamo
+    _comprar_leche(handler)
+    handler.manejar(evento("POST", "/sesion-compra/terminar", {"fecha": "2026-07-31"}), None)
+    movimientos = json.loads(handler.manejar(evento("GET", "/movimientos"), None)["body"])
+    assert movimientos[0]["fecha"] == "2026-07-31"
+
+
+def test_terminar_compra_con_fecha_invalida_no_cierra_la_sesion(entorno_dynamo):
+    handler = entorno_dynamo
+    _comprar_leche(handler)
+    respuesta = handler.manejar(evento("POST", "/sesion-compra/terminar", {"fecha": "ayer"}), None)
+    assert respuesta["statusCode"] == 400
+    sesion = json.loads(handler.manejar(evento("GET", "/sesion-compra"), None)["body"])
+    assert "art-leche" in sesion["items"]
+
+
+def test_hoy_es_la_fecha_de_mexico_no_la_utc(entorno_dynamo, monkeypatch):
+    handler = entorno_dynamo
+    from datetime import datetime, timezone
+
+    class RelojFijo(datetime):
+        @classmethod
+        def now(cls, tz=None):
+            # 31 de julio, 8 pm en México
+            return datetime(2026, 8, 1, 2, 0, tzinfo=timezone.utc).astimezone(tz)
+
+    monkeypatch.setattr(handler, "datetime", RelojFijo)
+    assert handler._hoy_iso() == "2026-07-31"
+    assert handler._mes_actual_iso() == "2026-07"
+
+
+def test_editar_movimiento_con_otra_fecha_no_lo_duplica(entorno_dynamo):
+    handler = entorno_dynamo
+    base = {"id": "m1", "fecha": "2026-07-31", "tipo": "Egreso", "categoria": "Comida", "quien": "Mau", "monto": 5000}
+    original = json.loads(handler.manejar(evento("POST", "/movimientos", base), None)["body"])
+    handler.manejar(evento("POST", "/movimientos", {**base, "fecha": "2026-08-01", "monto": 7000}, usuario="Daya"), None)
+
+    movimientos = json.loads(handler.manejar(evento("GET", "/movimientos"), None)["body"])
+    assert len(movimientos) == 1
+    assert movimientos[0]["fecha"] == "2026-08-01"
+    assert movimientos[0]["monto"] == 7000
+    assert movimientos[0]["creadoPor"] == "mau"
+    assert movimientos[0]["creadoEn"] == original["creadoEn"]

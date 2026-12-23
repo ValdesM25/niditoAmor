@@ -22,11 +22,19 @@ jobs:
         working-directory: backend
         run: |
           python -m venv .venv
-          .venv/bin/pip install pytest "moto[dynamodb]" boto3
+          .venv/bin/pip install pytest "moto[dynamodb,s3]" boto3
 
       - name: Tests
         working-directory: backend
         run: .venv/bin/python -m pytest tests/ -v
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Tests de avisos
+        working-directory: backend/avisos
+        run: node --test
 
   test-frontend:
     runs-on: ubuntu-latest

@@ -1,7 +1,25 @@
-import type { ArticuloSuper, Config, Congelado, Movimiento, RegistroCompra, Servicio } from "../calculos/tipos";
+import type {
+  ArticuloSuper,
+  Config,
+  Congelado,
+  Deseo,
+  Movimiento,
+  Reaccion,
+  RegistroCompra,
+  Servicio,
+} from "../calculos/tipos";
 import { obtenerAccessTokenValido } from "../auth/sesion";
 
 const URL_API = import.meta.env.VITE_API_URL;
+
+export class ErrorApi extends Error {
+  readonly estado: number;
+
+  constructor(estado: number, mensaje: string) {
+    super(mensaje);
+    this.estado = estado;
+  }
+}
 
 async function peticion<T>(ruta: string, opciones: RequestInit = {}): Promise<T> {
   const token = await obtenerAccessTokenValido();
@@ -18,7 +36,7 @@ async function peticion<T>(ruta: string, opciones: RequestInit = {}): Promise<T>
 
   if (!respuesta.ok) {
     const cuerpo = await respuesta.json().catch(() => ({}));
-    throw new Error(cuerpo.error || `Error ${respuesta.status}`);
+    throw new ErrorApi(respuesta.status, cuerpo.error || `Error ${respuesta.status}`);
   }
 
   if (respuesta.status === 204) return undefined as T;
@@ -36,6 +54,14 @@ export function listarMovimientosRemotos(desde?: string, hasta?: string): Promis
 
 export function eliminarMovimientoRemoto(id: string): Promise<void> {
   return peticion(`/movimientos/${id}`, { method: "DELETE" });
+}
+
+export function reaccionarRemoto(idMovimiento: string, reaccion: Reaccion): Promise<void> {
+  return peticion(`/movimientos/${idMovimiento}/reaccion`, { method: "PUT", body: JSON.stringify(reaccion) });
+}
+
+export function eliminarCongeladoRemoto(id: string): Promise<void> {
+  return peticion(`/congelados/${id}`, { method: "DELETE" });
 }
 
 export function crearCongeladoRemoto(congelado: Congelado): Promise<Congelado> {
@@ -82,6 +108,48 @@ export function listarComprasRemotas(): Promise<RegistroCompra[]> {
   return peticion("/compras");
 }
 
+export function guardarDeseoRemoto(deseo: Deseo): Promise<Deseo> {
+  return peticion("/deseos", { method: "POST", body: JSON.stringify(deseo) });
+}
+
+export function listarDeseosRemotos(): Promise<Deseo[]> {
+  return peticion("/deseos");
+}
+
+export function eliminarDeseoRemoto(id: string): Promise<void> {
+  return peticion(`/deseos/${id}`, { method: "DELETE" });
+}
+
+export function subirFotoRemota(id: string, imagen: string): Promise<void> {
+  return peticion(`/fotos/${id}`, { method: "PUT", body: JSON.stringify({ imagen }) });
+}
+
+export function bajarFotoRemota(id: string): Promise<{ imagen: string }> {
+  return peticion(`/fotos/${id}`);
+}
+
+export interface Ticket {
+  monto: number | null;
+  fecha: string | null;
+  lugar: string | null;
+}
+
+export function leerTicketRemoto(imagen: string): Promise<Ticket> {
+  return peticion("/tickets/leer", { method: "POST", body: JSON.stringify({ imagen }) });
+}
+
+export function llaveDeAvisosRemota(): Promise<{ llave: string }> {
+  return peticion("/avisos/llave");
+}
+
+export function suscribirAvisosRemoto(suscripcion: PushSubscriptionJSON, tipos: string[]): Promise<void> {
+  return peticion("/avisos/suscripcion", { method: "POST", body: JSON.stringify({ ...suscripcion, tipos }) });
+}
+
+export function cancelarAvisosRemoto(endpoint: string): Promise<void> {
+  return peticion("/avisos/suscripcion", { method: "DELETE", body: JSON.stringify({ endpoint }) });
+}
+
 export interface ItemSesionCompra {
   comprado: boolean;
   precio: number;
@@ -104,8 +172,8 @@ export function actualizarItemSesionRemoto(
   return peticion(`/sesion-compra/items/${articuloId}`, { method: "PUT", body: JSON.stringify(datos) });
 }
 
-export function terminarSesionCompraRemota(): Promise<{ total: number; comprados: number }> {
-  return peticion("/sesion-compra/terminar", { method: "POST" });
+export function terminarSesionCompraRemota(fecha: string): Promise<{ total: number; comprados: number }> {
+  return peticion("/sesion-compra/terminar", { method: "POST", body: JSON.stringify({ fecha }) });
 }
 
 export async function exportarCsvRemoto(): Promise<string> {
