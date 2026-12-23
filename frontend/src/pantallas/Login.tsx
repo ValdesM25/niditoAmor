@@ -32,7 +32,7 @@ export function Login({ alIniciarSesion }: Props) {
 
       <form className="formulario-login" onSubmit={enviar}>
         <input
-          className="entrada-nota"
+          className="campo"
           type="text"
           placeholder="Usuario"
           autoComplete="username"
@@ -41,7 +41,7 @@ export function Login({ alIniciarSesion }: Props) {
           autoFocus
         />
         <input
-          className="entrada-nota"
+          className="campo"
           type="password"
           placeholder="Contraseña"
           autoComplete="current-password"
@@ -51,7 +51,7 @@ export function Login({ alIniciarSesion }: Props) {
 
         {error && <p className="login-error">{error}</p>}
 
-        <button type="submit" className="boton-guardar" disabled={enviando || !usuario || !contrasena}>
+        <button type="submit" className="boton-principal" disabled={enviando || !usuario || !contrasena}>
           {enviando ? "Entrando..." : "Entrar"}
         </button>
       </form>

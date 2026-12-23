@@ -51,7 +51,9 @@ def _consultar_todo(condicion, filtro=None):
     items = []
     ultima_clave = None
     while True:
-        parametros = {"KeyConditionExpression": condicion}
+        # Lectura consistente: la app borra de su copia local lo que no venga
+        # aquí, así que algo recién subido no puede faltar en la respuesta.
+        parametros = {"KeyConditionExpression": condicion, "ConsistentRead": True}
         if filtro is not None:
             parametros["FilterExpression"] = filtro
         if ultima_clave:
@@ -64,14 +66,51 @@ def _consultar_todo(condicion, filtro=None):
     return items
 
 
-def crear_movimiento(movimiento):
-    item = {
-        "pk": PK_PAREJA,
-        "sk": f"MOV#{movimiento['fecha']}#{movimiento['id']}",
-        "entidad": "movimiento",
-        **movimiento,
-    }
+def _items_por_id(prefijo, id_item):
+    """Para lo que lleva la fecha en la sk: con el puro id no se sabe la llave."""
+    condicion = Key("pk").eq(PK_PAREJA) & Key("sk").begins_with(prefijo)
+    return _consultar_todo(condicion, filtro=Attr("id").eq(id_item))
+
+
+def _borrar_items(items):
+    for item in items:
+        _tabla.delete_item(Key={"pk": PK_PAREJA, "sk": item["sk"]})
+
+
+def obtener_movimiento(id_movimiento):
+    items = _items_por_id("MOV#", id_movimiento)
+    return _quitar_claves(items[0]) if items else None
+
+
+def guardar_movimiento(movimiento):
+    """Crea o edita. La fecha es parte de la sk, así que al cambiarla el item
+    queda en otra llave: primero se escribe el nuevo y luego se quita el
+    anterior, para no perder el movimiento si algo falla a la mitad."""
+    sk = f"MOV#{movimiento['fecha']}#{movimiento['id']}"
+    anteriores = _items_por_id("MOV#", movimiento["id"])
+    item = {"pk": PK_PAREJA, "sk": sk, "entidad": "movimiento", **movimiento}
     _tabla.put_item(Item=_a_decimal(item))
+    _borrar_items(anterior for anterior in anteriores if anterior["sk"] != sk)
+
+
+def guardar_reaccion(id_movimiento, persona, reaccion):
+    """Pone (o quita, con None) la reacción de una persona sin tocar lo demás.
+    Devuelve False si el movimiento ya no existe."""
+    items = _items_por_id("MOV#", id_movimiento)
+    if not items:
+        return False
+    llave = {"pk": PK_PAREJA, "sk": items[0]["sk"]}
+    reacciones = {**(items[0].get("reacciones") or {})}
+    reacciones.pop(persona, None)
+    if reaccion:
+        reacciones[persona] = reaccion
+    _tabla.update_item(
+        Key=llave,
+        UpdateExpression="SET reacciones = :r",
+        ExpressionAttributeValues={":r": _a_decimal(reacciones)},
+        ConditionExpression="attribute_exists(pk)",
+    )
+    return True
 
 
 def listar_movimientos(desde=None, hasta=None):
@@ -83,12 +122,9 @@ def listar_movimientos(desde=None, hasta=None):
 
 
 def eliminar_movimiento(id_movimiento):
-    condicion = Key("pk").eq(PK_PAREJA) & Key("sk").begins_with("MOV#")
-    items = _consultar_todo(condicion, filtro=Attr("id").eq(id_movimiento))
-    if not items:
-        return False
-    _tabla.delete_item(Key={"pk": PK_PAREJA, "sk": items[0]["sk"]})
-    return True
+    items = _items_por_id("MOV#", id_movimiento)
+    _borrar_items(items)
+    return bool(items)
 
 
 def crear_congelado(congelado):
@@ -106,8 +142,14 @@ def listar_congelados():
     return [_quitar_claves(item) for item in _consultar_todo(condicion)]
 
 
+def eliminar_congelado(id_congelado):
+    items = _items_por_id("CONG#", id_congelado)
+    _borrar_items(items)
+    return bool(items)
+
+
 def obtener_config():
-    respuesta = _tabla.get_item(Key={"pk": PK_PAREJA, "sk": "CONFIG"})
+    respuesta = _tabla.get_item(Key={"pk": PK_PAREJA, "sk": "CONFIG"}, ConsistentRead=True)
     item = respuesta.get("Item")
     return _quitar_claves(item) if item else None
 
@@ -209,3 +251,37 @@ def terminar_sesion_compra():
     """Borra la sesión activa. Los Movimiento/RegistroCompra/precios ya se
     calcularon y guardaron en el handler antes de llamar a esto."""
     _tabla.delete_item(Key={"pk": PK_PAREJA, "sk": SK_SESION_COMPRA})
+
+
+# ---- Deseos: cosas, citas y viajes ----
+
+
+def guardar_deseo(deseo):
+    item = {"pk": PK_PAREJA, "sk": f"DESEO#{deseo['id']}", "entidad": "deseo", **deseo}
+    _tabla.put_item(Item=_a_decimal(item))
+
+
+def listar_deseos():
+    condicion = Key("pk").eq(PK_PAREJA) & Key("sk").begins_with("DESEO#")
+    return [_quitar_claves(item) for item in _consultar_todo(condicion)]
+
+
+def eliminar_deseo(id_deseo):
+    _tabla.delete_item(Key={"pk": PK_PAREJA, "sk": f"DESEO#{id_deseo}"})
+
+
+# ---- Avisos: un item por celular suscrito ----
+
+
+def guardar_suscripcion(id_suscripcion, suscripcion):
+    item = {"pk": PK_PAREJA, "sk": f"AVISO#{id_suscripcion}", "entidad": "suscripcion", **suscripcion}
+    _tabla.put_item(Item=item)
+
+
+def listar_suscripciones():
+    """Con pk y sk: quien envía los avisos los usa para borrar las caducadas."""
+    return _consultar_todo(Key("pk").eq(PK_PAREJA) & Key("sk").begins_with("AVISO#"))
+
+
+def eliminar_suscripcion(id_suscripcion):
+    _tabla.delete_item(Key={"pk": PK_PAREJA, "sk": f"AVISO#{id_suscripcion}"})

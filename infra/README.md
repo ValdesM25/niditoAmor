@@ -1,7 +1,7 @@
 # Infra
 
-AWS CDK en Python. `cdk deploy` levanta la tabla DynamoDB, el Lambda del
-backend, el User Pool de Cognito y la API Gateway HTTP API.
+AWS CDK en Python. `cdk deploy` levanta la tabla DynamoDB, el bucket de
+fotos, los Lambdas (backend y avisos), la tarea diaria de avisos, el User Pool de Cognito y la API Gateway HTTP API.
 
 ## Cómo correr local
 
@@ -65,6 +65,8 @@ pareja usando la app):
 | Artículo del súper | `ARTICULO#<id>` |
 | Registro de compra real | `COMPRA#<fecha ISO>#<id>` |
 | Sesión de compra en vivo (singleton) | `SESION_COMPRA` |
+| Deseo (cita, viaje o cosa) | `DESEO#<id>` |
+| Celular suscrito a los avisos | `AVISO#<id>` |
 
 - **Movimientos por rango de fechas:** `Query` con `sk BETWEEN "MOV#<desde>" AND "MOV#<hasta>~"` (o `begins_with("MOV#")` si no se filtra). Como el `sk` empieza con la fecha ISO, el orden lexicográfico coincide con el orden cronológico.
 - **Congelados por cajita:** se traen todos con `begins_with("CONG#")` y se filtra por `cajita` en el Lambda. El volumen de datos de una pareja (un puñado de depósitos a 3 cajitas) no justifica un GSI — así lo pide el spec.
@@ -76,7 +78,9 @@ pareja usando la app):
 
 `PAY_PER_REQUEST` en Dynamo + Lambda + API Gateway HTTP API caben cómodos en
 el free tier de AWS para ~300 requests/mes de 2 usuarios. Nada de NAT
-gateways, RDS, ni servicios con costo fijo.
+gateways, RDS, ni servicios con costo fijo. Leer un ticket con Textract cuesta
+cerca de US$0.01; las fotos en S3, centavos. Las llaves de los avisos viven en
+SSM (`/nidito-amor/llaves-avisos`).
 
 ## Auth (Cognito) — notas para quien no lo ha usado
 

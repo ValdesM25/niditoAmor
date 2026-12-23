@@ -1,12 +1,14 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   actualizarItemSesionRemoto,
-  eliminarArticuloRemoto,
   obtenerSesionCompraRemota,
   terminarSesionCompraRemota,
 } from "../api/cliente";
 import { agruparConsumoPorArticulo } from "../calculos/calculos";
 import type { ArticuloSuper } from "../calculos/tipos";
+import type { Avisar } from "../componentes/Aviso";
+import { Encabezado } from "../componentes/Encabezado";
+import { Icono } from "../componentes/Icono";
 import {
   encolarSync,
   eliminarArticulo,
@@ -14,8 +16,8 @@ import {
   obtenerArticulos,
   obtenerRegistrosCompra,
 } from "../almacenamiento/db";
-import { sincronizar } from "../sincronizacion/sync";
-import { formatoPesos, mesActualISO, pesosACentavos } from "../utilidades/formato";
+import { alActualizarDatos, sincronizar } from "../sincronizacion/sync";
+import { fechaLocalISO, formatoPesos, mesActualISO, pesosACentavos } from "../utilidades/formato";
 
 // Mientras "Modo comprando" está abierto, ambos celulares consultan la
 // sesión de compra en el backend cada POLL_MS — así, si Daya marca algo en
@@ -28,7 +30,7 @@ interface EstadoItem {
   precio: string;
 }
 
-export function Super() {
+export function Super({ avisar }: { avisar: Avisar }) {
   const [articulos, setArticulos] = useState<ArticuloSuper[]>([]);
   const [consumo, setConsumo] = useState<Record<string, { total: number; veces: number }>>({});
   const [cargando, setCargando] = useState(true);
@@ -37,7 +39,6 @@ export function Super() {
   const [estado, setEstado] = useState<Record<string, EstadoItem>>({});
   const [nombreNuevo, setNombreNuevo] = useState("");
   const [precioNuevo, setPrecioNuevo] = useState("");
-  const [mensaje, setMensaje] = useState<string | null>(null);
   const intervaloRef = useRef<number | null>(null);
 
   async function recargar() {
@@ -49,6 +50,7 @@ export function Super() {
 
   useEffect(() => {
     recargar();
+    return alActualizarDatos(recargar);
   }, []);
 
   // Polling de la sesión en vivo mientras se está comprando.
@@ -77,7 +79,8 @@ export function Super() {
     };
   }, [modoComprando]);
 
-  async function agregarArticulo() {
+  async function agregarArticulo(evento: React.FormEvent) {
+    evento.preventDefault();
     if (!nombreNuevo.trim()) return;
     const articulo: ArticuloSuper = {
       id: crypto.randomUUID(),
@@ -85,24 +88,27 @@ export function Super() {
       precioEstimado: pesosACentavos(precioNuevo),
       activo: true,
     };
-    await guardarArticulo(articulo);
     await encolarSync({ id: articulo.id, entidad: "articulo", payload: articulo });
+    await guardarArticulo(articulo);
     void sincronizar();
     setNombreNuevo("");
     setPrecioNuevo("");
     await recargar();
   }
 
-  async function borrarArticulo(articulo: ArticuloSuper) {
-    try {
-      await eliminarArticuloRemoto(articulo.id);
-    } catch {
-      setMensaje("No se pudo borrar — revisa tu conexión e intenta de nuevo.");
-      setTimeout(() => setMensaje(null), 3000);
-      return;
-    }
-    await eliminarArticulo(articulo.id);
+  async function restaurarArticulo(articulo: ArticuloSuper) {
+    await encolarSync({ id: articulo.id, entidad: "articulo", payload: articulo });
+    await guardarArticulo(articulo);
+    void sincronizar();
     await recargar();
+  }
+
+  async function borrarArticulo(articulo: ArticuloSuper) {
+    await encolarSync({ id: articulo.id, entidad: "articulo", operacion: "eliminar" });
+    await eliminarArticulo(articulo.id);
+    void sincronizar();
+    await recargar();
+    avisar(`${articulo.nombre} borrado`, { texto: "Deshacer", alTocar: () => void restaurarArticulo(articulo) });
   }
 
   function iniciarCompra() {
@@ -130,10 +136,14 @@ export function Super() {
   async function terminarCompra() {
     setTerminando(true);
     try {
-      await terminarSesionCompraRemota();
+      const { total } = await terminarSesionCompraRemota(fechaLocalISO());
+      avisar(`Compra guardada: ${formatoPesos(total)}`);
     } catch {
-      // sin red: no se pudo cerrar la sesión remota, pero no se pierde nada —
-      // los checks ya mandados quedan ahí para cuando alguien vuelva a entrar
+      // El gasto lo registra el backend al cerrar: sin red hay que quedarse
+      // aquí, porque salir haría creer que la compra ya quedó anotada.
+      avisar("Sin conexión. Intenta terminar la compra en un momento.");
+      setTerminando(false);
+      return;
     }
     if (intervaloRef.current) window.clearInterval(intervaloRef.current);
     setModoComprando(false);
@@ -142,123 +152,132 @@ export function Super() {
     await recargar();
   }
 
-  const totalConsumoMes = useMemo(() => Object.values(consumo).reduce((acc, c) => acc + c.total, 0), [consumo]);
+  const comprados = Object.values(consumo).sort((a, b) => b.total - a.total);
+  const enCarrito = articulos.filter((articulo) => estado[articulo.id]?.comprado);
+  const totalCarrito = enCarrito.reduce((acc, articulo) => acc + pesosACentavos(estado[articulo.id].precio), 0);
 
-  if (cargando) {
-    return (
-      <div className="pantalla pantalla-super pantalla-cargando">
-        <div className="girador" aria-hidden="true" />
-        <p>Cargando...</p>
-      </div>
-    );
-  }
+  if (cargando) return <Encabezado titulo="Súper" />;
 
   if (modoComprando) {
     return (
-      <div className="pantalla pantalla-super">
-        <h2 className="seccion-titulo">Comprando 🛒</h2>
-        <p className="ajustes-nota">
-          Marca lo que vayas metiendo al carrito — se ve casi al instante en el celular del otro.
-        </p>
+      <>
+        <Encabezado titulo="Comprando" alRegresar={() => setModoComprando(false)} />
+        <section className="tarjeta menta carrito" aria-live="polite">
+          <span>
+            {enCarrito.length} de {articulos.length} en el carrito
+          </span>
+          <strong>{formatoPesos(totalCarrito)}</strong>
+        </section>
+        <p className="ayuda">Lo que marques aparece en el otro celular en unos segundos.</p>
 
-        <div className="lista-comprando">
+        <ul className="lista">
           {articulos.map((articulo) => {
             const item = estado[articulo.id] ?? { comprado: false, precio: "" };
             return (
-              <label className={item.comprado ? "item-comprando marcado" : "item-comprando"} key={articulo.id}>
+              <li className={item.comprado ? "item-comprando marcado" : "item-comprando"} key={articulo.id}>
+                <label>
+                  <input
+                    type="checkbox"
+                    checked={item.comprado}
+                    onChange={(e) => actualizarItem(articulo, { comprado: e.target.checked })}
+                  />
+                  <span className="casilla">
+                    <Icono nombre="palomita" tamano={20} />
+                  </span>
+                  <span className="fila-titulo">{articulo.nombre}</span>
+                </label>
                 <input
-                  type="checkbox"
-                  checked={item.comprado}
-                  onChange={(e) => actualizarItem(articulo, { comprado: e.target.checked })}
-                />
-                <span className="item-comprando-nombre">{articulo.nombre}</span>
-                <input
-                  className="entrada-nota entrada-corta"
+                  className="campo campo-precio"
                   type="text"
                   inputMode="decimal"
+                  aria-label={`Precio de ${articulo.nombre}`}
                   value={item.precio}
                   onChange={(e) => actualizarItem(articulo, { precio: e.target.value })}
                 />
-              </label>
+              </li>
             );
           })}
-          {articulos.length === 0 && <p className="sin-datos">Agrega artículos a tu lista primero.</p>}
-        </div>
+        </ul>
 
-        <button type="button" className="boton-guardar" onClick={terminarCompra} disabled={terminando}>
+        <button type="button" className="boton-principal" onClick={terminarCompra} disabled={terminando || enCarrito.length === 0}>
           {terminando ? "Cerrando..." : "Terminar compra"}
         </button>
-        <button type="button" className="boton-secundario" onClick={() => setModoComprando(false)}>
-          Cancelar
-        </button>
-      </div>
+      </>
     );
   }
 
   return (
-    <div className="pantalla pantalla-super">
-      <h2 className="seccion-titulo">Lista del súper</h2>
+    <>
+      <Encabezado titulo="Súper" />
 
-      <button type="button" className="boton-guardar" onClick={iniciarCompra} disabled={articulos.length === 0}>
-        🛒 Empezar a comprar
-      </button>
-
-      <div className="lista-ajustes lista-super">
-        {articulos.map((articulo) => (
-          <div className="campo-ajuste-fila" key={articulo.id}>
-            <span className="etiqueta">{articulo.nombre}</span>
-            <span className="valor-articulo">{formatoPesos(articulo.precioEstimado)}</span>
-            <button
-              type="button"
-              className="boton-borrar"
-              onClick={() => borrarArticulo(articulo)}
-              aria-label="Borrar artículo"
-            >
-              🗑️
-            </button>
-          </div>
-        ))}
-        {articulos.length === 0 && <p className="sin-datos">Todavía no hay artículos en tu lista.</p>}
-      </div>
-      {mensaje && <p className="ajustes-mensaje">{mensaje}</p>}
-
-      <div className="formulario-congelar">
+      <form className="agregar-articulo" onSubmit={agregarArticulo}>
         <input
-          className="entrada-nota"
+          className="campo"
           type="text"
-          placeholder="Nuevo artículo (ej. Leche)"
+          aria-label="Artículo"
+          placeholder="¿Qué falta?"
           value={nombreNuevo}
           onChange={(e) => setNombreNuevo(e.target.value)}
         />
         <input
-          className="entrada-nota"
+          className="campo campo-precio"
           type="text"
           inputMode="decimal"
-          placeholder="Precio estimado"
+          aria-label="Precio estimado"
+          placeholder="$"
           value={precioNuevo}
           onChange={(e) => setPrecioNuevo(e.target.value)}
         />
-        <button type="button" className="boton-secundario" onClick={agregarArticulo}>
-          Agregar a la lista
+        <button type="submit" className="boton-oscuro" aria-label="Agregar" disabled={!nombreNuevo.trim()}>
+          <Icono nombre="mas" />
         </button>
-      </div>
+      </form>
 
-      <h2 className="seccion-titulo">Consumo este mes</h2>
-      {totalConsumoMes === 0 && <p className="sin-datos">Todavía no has comprado nada este mes.</p>}
-      {totalConsumoMes > 0 && (
-        <div className="lista-ajustes">
-          {Object.entries(consumo)
-            .sort(([, a], [, b]) => b.total - a.total)
-            .map(([nombre, datos]) => (
-              <div className="campo-ajuste-fila" key={nombre}>
-                <span className="etiqueta">
-                  {nombre} <span className="fila-porcentaje">· {datos.veces}x</span>
-                </span>
-                <span className="valor-articulo">{formatoPesos(datos.total)}</span>
-              </div>
-            ))}
-        </div>
+      {articulos.length === 0 && <p className="vacio">La lista está vacía. Anoten lo que vaya haciendo falta.</p>}
+      <ul className="lista">
+        {articulos.map((articulo) => (
+          <li className="fila-recibo" key={articulo.id}>
+            <span className="fila-texto fila-titulo">{articulo.nombre}</span>
+            {articulo.precioEstimado > 0 && <span className="cifra">{formatoPesos(articulo.precioEstimado)}</span>}
+            <button
+              type="button"
+              className="boton-icono"
+              onClick={() => borrarArticulo(articulo)}
+              aria-label={`Borrar ${articulo.nombre}`}
+            >
+              <Icono nombre="basura" tamano={20} />
+            </button>
+          </li>
+        ))}
+      </ul>
+
+      {articulos.length > 0 && (
+        <button type="button" className="boton-principal" onClick={iniciarCompra}>
+          Empezar a comprar
+        </button>
       )}
-    </div>
+
+      {comprados.length > 0 && (
+        <section className="bloque">
+          <div className="titulo-con-accion">
+            <h2>Comprado este mes</h2>
+            <span className="total-dia">{formatoPesos(comprados.reduce((acc, c) => acc + c.total, 0))}</span>
+          </div>
+          <ul className="lista">
+            {Object.entries(consumo)
+              .sort(([, a], [, b]) => b.total - a.total)
+              .map(([nombre, compra]) => (
+                <li className="fila-recibo" key={nombre}>
+                  <span className="fila-texto">
+                    <span className="fila-titulo">{nombre}</span>
+                    <span className="fila-detalle">{compra.veces === 1 ? "1 vez" : `${compra.veces} veces`}</span>
+                  </span>
+                  <span className="cifra">{formatoPesos(compra.total)}</span>
+                </li>
+              ))}
+          </ul>
+        </section>
+      )}
+    </>
   );
 }

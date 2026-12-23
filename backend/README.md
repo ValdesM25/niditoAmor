@@ -9,6 +9,10 @@ empaquetar `src/` tal cual (sin Docker ni `pip install` en el asset).
 
 - `src/calculos.py` — mismas fórmulas que `frontend/src/calculos/calculos.ts`, portadas a Python. Usadas por `GET /resumen`.
 - `src/almacenamiento.py` — acceso a la tabla DynamoDB single-table (ver `infra/README.md` para los access patterns).
+- `src/fotos.py` — fotos en S3 y lectura de tickets con Textract.
+- `src/avisos.py` — qué se avisa y a quién, incluida la tarea diaria.
+- `src/recibos.py` — cuándo vence cada recibo.
+- `avisos/` — segundo Lambda (Node 22, sin dependencias): cifra y manda los Web Push.
 - `src/handler.py` — el Lambda: recibe el evento de API Gateway, rutea por `routeKey`, valida el body, y responde.
 
 ## Cómo correr los tests local
@@ -16,8 +20,9 @@ empaquetar `src/` tal cual (sin Docker ni `pip install` en el asset).
 ```bash
 cd backend
 python3 -m venv .venv
-.venv/bin/pip install pytest "moto[dynamodb]" boto3
+.venv/bin/pip install pytest "moto[dynamodb,s3]" boto3
 .venv/bin/python -m pytest tests/ -v
+cd avisos && node --test
 ```
 
 `test_calculos.py` prueba las fórmulas puras (sin AWS). `test_handler.py`

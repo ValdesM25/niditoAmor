@@ -1,85 +1,55 @@
 :root {
-  /* Paleta cálida de tierra — barro, mostaza, nido — inspirada en el museo de
-     las aves (sin literalmente poner aves en la app). */
-  --color-primario: #a8542e;
-  --color-primario-fuerte: #8a4324;
-  --color-primario-suave: rgba(168, 84, 46, 0.14);
-  --color-primario-suave-fuerte: rgba(168, 84, 46, 0.24);
+  /* Superficies y texto */
+  --fondo: #ffffff;
+  --superficie: #f3f4f9;
+  --texto: #17172b;
+  --texto-suave: #55566b;
+  --linea: #e4e5ee;
+  --enlace: #2b3fd6;
+  --ingreso: #1f6b4a;
+  --alerta: #bf2f17;
+  --relleno: #2b3fd6;
 
-  /* Acento secundario (mostaza) — para que no todo dependa del mismo color */
-  --color-acento: #c98a2c;
-  --color-acento-fuerte: #a86f20;
-  --color-acento-suave: rgba(201, 138, 44, 0.16);
+  /* Lo seleccionado y los botones fuertes */
+  --fuerte: #17172b;
+  --sobre-fuerte: #ffffff;
 
-  --color-fondo: #f6efe0;
-  --color-superficie: #fffaf1;
-  --color-texto: #2f2318;
-  --color-texto-suave: #8a7a68;
-  --color-borde: #e8dcc8;
+  /* Colores de marca: iguales en claro y oscuro. Encima de los claros va --tinta. */
+  --tinta: #17172b;
+  --azul: #2b3fd6;
+  --azul-hondo: #1b2a9e;
+  --amarillo: #ffc93c;
+  --menta: #a8e6cf;
+  --lila: #cdd4ff;
+  --durazno: #ffddd3;
+  --coral: #ff7a59;
 
-  /* Semánticos: estados (semáforos, alertas) Y tipo de movimiento */
-  --color-exito: #3f8552;
-  --color-exito-bg: #e7f0e1;
-  --color-alerta: #b8392c;
-  --color-alerta-bg: #f7e6de;
+  --alto-nav: calc(76px + env(safe-area-inset-bottom));
 
-  /* Ingreso = verde, Egreso = rojo, en cualquier lugar donde se distinga el tipo */
-  --color-ingreso: var(--color-exito);
-  --color-ingreso-bg: var(--color-exito-bg);
-  --color-egreso: var(--color-alerta);
-  --color-egreso-bg: var(--color-alerta-bg);
-
-  --color-neutro-bg: #efe6d3;
-
-  --sombra-sm: 0 1px 2px rgba(47, 35, 24, 0.06), 0 1px 1px rgba(47, 35, 24, 0.05);
-  --sombra: 0 10px 28px rgba(47, 35, 24, 0.1);
-  --sombra-flotante: 0 4px 16px rgba(47, 35, 24, 0.14);
-
-  --radio-sm: 8px;
-  --radio-md: 10px;
-  --radio-lg: 14px;
-  --radio-pill: 999px;
-
-  font: 16px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, system-ui, sans-serif;
-  font-weight: 400;
+  font-family: "Manrope Variable", system-ui, sans-serif;
+  font-size: 16px;
+  font-weight: 500;
+  line-height: 1.45;
   color-scheme: light;
-  color: var(--color-texto);
-  background: var(--color-fondo);
+  color: var(--texto);
+  background: var(--fondo);
   -webkit-font-smoothing: antialiased;
-  -moz-osx-font-smoothing: grayscale;
-  text-rendering: optimizeLegibility;
 }
 
-/* Tema oscuro: SOLO cuando el usuario lo elige a mano (botón en el encabezado).
-   Por defecto la app siempre abre en claro, sin importar el tema del sistema. */
+/* Tema oscuro: SOLO cuando se elige a mano en Ajustes. */
 :root[data-theme="dark"] {
   color-scheme: dark;
-
-  --color-primario: #d98a52;
-  --color-primario-fuerte: #e8a06c;
-  --color-primario-suave: rgba(217, 138, 82, 0.18);
-  --color-primario-suave-fuerte: rgba(217, 138, 82, 0.28);
-
-  --color-acento: #e0ab4a;
-  --color-acento-fuerte: #eebd6a;
-  --color-acento-suave: rgba(224, 171, 74, 0.2);
-
-  --color-fondo: #211a13;
-  --color-superficie: #2c2318;
-  --color-texto: #f3e9da;
-  --color-texto-suave: #b0a08a;
-  --color-borde: #453623;
-
-  --color-exito: #6fbf72;
-  --color-exito-bg: #223821;
-  --color-alerta: #e2685a;
-  --color-alerta-bg: #3a241e;
-
-  --color-neutro-bg: #362c1e;
-
-  --sombra-sm: 0 1px 2px rgba(0, 0, 0, 0.3);
-  --sombra: 0 10px 28px rgba(0, 0, 0, 0.4);
-  --sombra-flotante: 0 4px 18px rgba(0, 0, 0, 0.45);
+  --fondo: #12131c;
+  --superficie: #1f2130;
+  --texto: #f2f3fa;
+  --texto-suave: #a9abc0;
+  --linea: #2d3044;
+  --enlace: #aab4ff;
+  --ingreso: #8fe0bb;
+  --alerta: #ff9c85;
+  --relleno: #8292ff;
+  --fuerte: #f2f3fa;
+  --sobre-fuerte: #17172b;
 }
 
 * {
@@ -91,35 +61,49 @@ body {
 }
 
 h1,
-h2 {
-  color: var(--color-texto);
-  margin: 0 0 12px;
-  font-weight: 700;
-  letter-spacing: -0.01em;
-}
-
-p {
+h2,
+p,
+ul {
   margin: 0;
+  padding: 0;
 }
 
-button {
-  font: inherit;
-  cursor: pointer;
-  -webkit-tap-highlight-color: transparent;
+ul {
+  list-style: none;
 }
 
+button,
 input,
 select {
   font: inherit;
+  color: inherit;
 }
 
-table {
-  border-collapse: collapse;
-  width: 100%;
+button {
+  border: 0;
+  background: none;
+  padding: 0;
+  cursor: pointer;
+  text-align: inherit;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
 }
 
-/* Cifras monetarias: alineación tabular para que se vean "ejecutivas" y no bailen */
-.cifra {
-  font-variant-numeric: tabular-nums;
-  font-feature-settings: "tnum" 1;
+button:disabled {
+  cursor: default;
+}
+
+:focus-visible {
+  outline: 3px solid var(--enlace);
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after,
+  *::backdrop {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
 }

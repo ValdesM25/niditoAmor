@@ -4,8 +4,10 @@ import {
   calcularAportePorPersona,
   calcularAvanceCajita,
   calcularBalance,
+  calcularBalanza,
   calcularBurnRate,
   calcularCumplimientoPresupuesto,
+  calcularDisponible,
   calcularPresupuestoCategoria,
   calcularRealVsPlan,
   calcularRentaSobreIngreso,
@@ -39,6 +41,8 @@ const configBase: Config = {
     "Muebles/equipo depa": 10000,
   },
   semanasParaMudanza: 10,
+  categorias: [],
+  cajitas: [],
 };
 
 function movimiento(parcial: Partial<Movimiento>): Movimiento {
@@ -261,5 +265,47 @@ describe("agruparConsumoPorArticulo", () => {
   it("ignora compras de otros meses", () => {
     const registros = [registro({ fecha: "2026-06-01" })];
     expect(agruparConsumoPorArticulo(registros, "2026-07")).toEqual({});
+  });
+});
+
+describe("calcularDisponible", () => {
+  it("resta lo gastado del plan de gasto, sin contar el 20% que es ahorro", () => {
+    const movimientos = [
+      movimiento({ fecha: "2026-07-03", monto: 5000 }),
+      movimiento({ fecha: "2026-07-03", monto: 9999, tipo: "Ingreso", categoria: "Sueldo" }),
+      movimiento({ fecha: "2026-06-30", monto: 9999 }),
+    ];
+    // 80% de 19,000 = 15,200
+    expect(calcularDisponible(movimientos, configBase, "2026-07-22")).toEqual({
+      presupuesto: 15200,
+      gastado: 5000,
+      restante: 10200,
+      diasRestantes: 10,
+      porDia: 1020,
+    });
+  });
+
+  it("si se pasaron, el restante es negativo y por día es 0", () => {
+    const pasados = calcularDisponible([movimiento({ monto: 20000 })], configBase, "2026-07-31");
+    expect(pasados.restante).toBe(-4800);
+    expect(pasados.porDia).toBe(0);
+    expect(pasados.diasRestantes).toBe(1);
+  });
+});
+
+describe("calcularBalanza", () => {
+  it("dice quién puso de más según su ingreso", () => {
+    const movimientos = [movimiento({ quien: "Mau", monto: 1000 }), movimiento({ quien: "Daya", monto: 900 })];
+    // A Daya le tocan 700 de 1,900
+    expect(calcularBalanza(movimientos, configBase, "2026-07")).toEqual({ puso: "Daya", deMas: 200 });
+  });
+
+  it("lo de Ambos no mueve la balanza", () => {
+    expect(calcularBalanza([movimiento({ quien: "Ambos" })], configBase, "2026-07")?.deMas).toBe(0);
+  });
+
+  it("es null sin gastos o sin ingresos configurados", () => {
+    expect(calcularBalanza([], configBase, "2026-07")).toBeNull();
+    expect(calcularBalanza([movimiento({})], { ...configBase, ingresoMau: 0, ingresoDaya: 0 }, "2026-07")).toBeNull();
   });
 });
