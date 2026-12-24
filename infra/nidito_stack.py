@@ -1,6 +1,6 @@
 from pathlib import Path
 
-from aws_cdk import CfnOutput, Duration, RemovalPolicy, Stack
+from aws_cdk import CfnOutput, CfnParameter, Duration, RemovalPolicy, Stack
 from aws_cdk import aws_apigatewayv2 as apigwv2
 from aws_cdk import aws_apigatewayv2_authorizers as authorizers
 from aws_cdk import aws_apigatewayv2_integrations as integrations
@@ -193,6 +193,50 @@ class NiditoStack(Stack):
         ]
         for metodo, ruta in rutas:
             api.add_routes(path=ruta, methods=[metodo], integration=integracion, authorizer=autorizador)
+
+        # ---------- Resumen semanal para Remo (ver backend/src/resumen_semanal.py) ----------
+        # El token se pone una vez como parámetro del stack (ver infra/README.md)
+        # y los deploys siguientes lo conservan. NoEcho: CloudFormation no lo
+        # muestra. Vacío, el endpoint rechaza todo.
+        token_resumen = CfnParameter(
+            self,
+            "TokenResumenSemanal",
+            type="String",
+            no_echo=True,
+            default="",
+            allowed_pattern="^([0-9a-f]{64})?$",
+            constraint_description="Debe ser la salida de: openssl rand -hex 32",
+            description="Token con el que Remo consulta GET /resumen-semanal",
+        )
+        funcion_resumen = _lambda.Function(
+            self,
+            "FuncionResumenSemanal",
+            runtime=_lambda.Runtime.PYTHON_3_12,
+            handler="resumen_semanal.manejar",
+            code=_lambda.Code.from_asset(str(DIRECTORIO_BACKEND)),
+            timeout=Duration.seconds(10),
+            memory_size=256,
+            environment={
+                "TABLA_NOMBRE": tabla.table_name,
+                "TOKEN_RESUMEN_SEMANAL": token_resumen.value_as_string,
+            },
+        )
+        # Solo lo que usa: ni escribir, ni recorrer la tabla completa.
+        tabla.grant(funcion_resumen, "dynamodb:GetItem", "dynamodb:Query")
+
+        # Sin autorizador de Cognito: el token lo revisa la propia Lambda.
+        [ruta_resumen] = api.add_routes(
+            path="/resumen-semanal",
+            methods=[apigwv2.HttpMethod.GET],
+            integration=integrations.HttpLambdaIntegration("IntegracionResumenSemanal", funcion_resumen),
+        )
+        # 5 peticiones por minuto, solo en esta ruta. La ruta tiene que existir
+        # antes de que el stage le pueda poner límites.
+        stage = api.default_stage.node.default_child
+        stage.route_settings = {
+            "GET /resumen-semanal": {"ThrottlingBurstLimit": 5, "ThrottlingRateLimit": 0.083}
+        }
+        stage.node.add_dependency(ruta_resumen)
 
         CfnOutput(self, "ApiUrl", value=api.api_endpoint)
         CfnOutput(self, "UserPoolId", value=user_pool.user_pool_id)

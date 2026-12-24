@@ -1,6 +1,6 @@
 # Backend
 
-Un solo Lambda (Python 3.12) con un router interno detrás de API Gateway
+Un Lambda principal (Python 3.12) con un router interno detrás de API Gateway
 HTTP API. Sin dependencias externas — solo usa `boto3`, que ya viene
 incluido en el runtime de Lambda, así que el deploy es simplemente
 empaquetar `src/` tal cual (sin Docker ni `pip install` en el asset).
@@ -12,6 +12,7 @@ empaquetar `src/` tal cual (sin Docker ni `pip install` en el asset).
 - `src/fotos.py` — fotos en S3 y lectura de tickets con Textract.
 - `src/avisos.py` — qué se avisa y a quién, incluida la tarea diaria.
 - `src/recibos.py` — cuándo vence cada recibo.
+- `src/resumen_semanal.py` — otro Lambda, de solo lectura y con token propio: los agregados que Remo pone en el newsletter (ver `infra/README.md`).
 - `avisos/` — segundo Lambda (Node 22, sin dependencias): cifra y manda los Web Push.
 - `src/handler.py` — el Lambda: recibe el evento de API Gateway, rutea por `routeKey`, valida el body, y responde.
 
