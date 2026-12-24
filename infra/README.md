@@ -1,7 +1,7 @@
 # Infra
 
 AWS CDK en Python. `cdk deploy` levanta la tabla DynamoDB, el bucket de
-fotos, los Lambdas (backend y avisos), la tarea diaria de avisos, el User Pool de Cognito y la API Gateway HTTP API.
+fotos, los Lambdas (backend, avisos y resumen semanal), la tarea diaria de avisos, el User Pool de Cognito y la API Gateway HTTP API.
 
 ## Cómo correr local
 
@@ -73,6 +73,27 @@ pareja usando la app):
 - **Eliminar un movimiento:** el `DELETE /movimientos/{id}` solo trae el `id`, no la fecha, así que primero se hace un `Query` con `FilterExpression id=:id` sobre el rango `MOV#` para encontrar su `sk` real, y luego se borra con `pk`+`sk`. Un query extra es aceptable a esta escala.
 - **Sesión de compra en vivo:** documento singleton con un mapa `items: {articuloId: {comprado, precio, quien}}`. Se actualiza con `UpdateExpression` sobre un solo `items.#id` a la vez (no reescribe el documento completo), así que si Mau y Daya marcan artículos distintos al mismo tiempo no se pisan entre sí. Ambos celulares hacen `GET /sesion-compra` cada ~3s mientras el "Modo comprando" está abierto — con 2 usuarios, ese polling reemplaza sin problema a un WebSocket real y no agrega infraestructura nueva.
 - Sin GSI. Si el volumen crece mucho (no debería, es una app de 2 personas), el primer candidato sería un GSI por `cajita` para congelados o por `articuloId` para compras.
+
+## Resumen semanal para Remo
+
+`GET /resumen-semanal?desde=YYYY-MM-DD&hasta=YYYY-MM-DD` lo atiende un Lambda
+aparte que solo puede leer la tabla. No usa Cognito: pide
+`Authorization: Bearer <token>`. Mientras no haya token, responde 401 a todo.
+
+El token es el parámetro `TokenResumenSemanal` del stack. Se pone después del
+primer deploy que lo incluye, y los siguientes lo conservan. No hay que editar
+la variable de entorno directo en el Lambda: CloudFormation la puede pisar.
+
+```bash
+TOKEN=$(openssl rand -hex 32)   # guárdalo también en la configuración de Remo
+aws cloudformation update-stack --region us-east-1 --stack-name NiditoAmorStack \
+  --use-previous-template --capabilities CAPABILITY_NAMED_IAM \
+  --parameters ParameterKey=TokenResumenSemanal,ParameterValue="$TOKEN" \
+               ParameterKey=BootstrapVersion,UsePreviousValue=true
+```
+
+Para cambiarlo se repite lo mismo con otro token. El límite de la ruta es de 5
+peticiones por minuto (API Gateway lo aplica de forma aproximada).
 
 ## Costo esperado
 
